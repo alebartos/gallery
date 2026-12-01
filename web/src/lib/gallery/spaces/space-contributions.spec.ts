@@ -1,7 +1,11 @@
-import { canTrashOwnUploads, canUploadToSpace } from '#lib/gallery/spaces/space-contributions.ts';
+import {
+  canRemoveFromSpaceAlbums,
+  canTrashOwnUploads,
+  canUploadToSpace,
+} from '#lib/gallery/spaces/space-contributions.ts';
 import { uploadTarget } from '#lib/gallery/spaces/upload-target.ts';
 import { factory } from '#test/unit/factories.ts';
-import { SharedSpaceRole, checkBulkUpload, checkUploadToSpace } from '@immich/sdk';
+import { SharedSpaceRole, SpaceCreatorPhotoAction, checkBulkUpload, checkUploadToSpace } from '@immich/sdk';
 
 vi.mock('@immich/sdk', async (orig) => ({
   ...(await orig<typeof import('@immich/sdk')>()),
@@ -33,6 +37,32 @@ describe('space contributions', () => {
   it('needs uploads on before trash', () => {
     const trashOnly = factory.sharedSpace({ contributionsOwnedBySpace: false, contributorsCanTrashOwnUploads: true });
     expect(canTrashOwnUploads(trashOnly, SharedSpaceRole.Editor)).toBe(false);
+  });
+
+  it("gives the delete button one behaviour on the creator's photos, as the owner chose", () => {
+    const space = (creatorPhotoAction: SpaceCreatorPhotoAction) =>
+      factory.sharedSpace({
+        contributionsOwnedBySpace: true,
+        contributorsCanTrashOwnUploads: false,
+        creatorPhotoAction,
+      });
+    const remove = space(SpaceCreatorPhotoAction.RemoveFromAlbum);
+    const trash = space(SpaceCreatorPhotoAction.Trash);
+    const none = space(SpaceCreatorPhotoAction.None);
+
+    expect([
+      canRemoveFromSpaceAlbums(remove, SharedSpaceRole.Editor),
+      canTrashOwnUploads(remove, SharedSpaceRole.Editor),
+    ]).toEqual([true, false]);
+    expect([
+      canRemoveFromSpaceAlbums(trash, SharedSpaceRole.Editor),
+      canTrashOwnUploads(trash, SharedSpaceRole.Editor),
+    ]).toEqual([false, true]);
+    expect([
+      canRemoveFromSpaceAlbums(none, SharedSpaceRole.Editor),
+      canTrashOwnUploads(none, SharedSpaceRole.Editor),
+    ]).toEqual([false, false]);
+    expect(canRemoveFromSpaceAlbums(remove, SharedSpaceRole.Viewer)).toBe(false);
   });
 
   it('sends a space upload and its duplicate check to the space routes', async () => {

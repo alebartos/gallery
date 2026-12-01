@@ -1,9 +1,10 @@
 import { createZodDto } from 'nestjs-zod';
 import z from 'zod';
 import { AlbumResponseSchema } from 'src/dtos/album.dto.js';
-import { SharedSpaceRole, UserAvatarColor, UserAvatarColorSchema } from 'src/enum.js';
+import { SharedSpaceRole, SpaceCreatorPhotoAction, UserAvatarColor, UserAvatarColorSchema } from 'src/enum.js';
 
 const SharedSpaceRoleSchema = z.enum(SharedSpaceRole).meta({ id: 'SharedSpaceRole' });
+const SpaceCreatorPhotoActionSchema = z.enum(SpaceCreatorPhotoAction).meta({ id: 'SpaceCreatorPhotoAction' });
 
 const SharedSpaceCreateSchema = z
   .object({
@@ -46,10 +47,9 @@ const SharedSpaceUpdateSchema = z
       .boolean()
       .optional()
       .describe('Let members move to the trash the photos they uploaded into the space (owner only)'),
-    contributorsCanTrashSpaceAssets: z
-      .boolean()
-      .optional()
-      .describe("Also let them trash any of the custodian's own photos in the space; needs the trash setting (owner only)"),
+    creatorPhotoAction: SpaceCreatorPhotoActionSchema.optional().describe(
+      "What a contributor's delete button does to the custodian's own photos in the space: nothing, remove them from the space's albums, or trash them (owner only)",
+    ),
   })
   .meta({ id: 'SharedSpaceUpdateDto' });
 
@@ -139,10 +139,9 @@ const SharedSpaceResponseSchema = z
       .boolean()
       .optional()
       .describe('Whether members can move to the trash the photos they uploaded into the space'),
-    contributorsCanTrashSpaceAssets: z
-      .boolean()
-      .optional()
-      .describe("Whether those members can also trash any of the custodian's own photos in the space"),
+    creatorPhotoAction: SpaceCreatorPhotoActionSchema.optional().describe(
+      "What a contributor's delete button does to the custodian's own photos in the space",
+    ),
     hasPets: z.boolean().optional().describe('Whether any pet-type persons exist in this space'),
     lastActivityAt: z.string().nullable().optional().describe('Last activity timestamp (most recent asset add)'),
     recentAssetIds: z.array(z.string()).optional().describe('Recent asset IDs for collage display (up to 4)'),
