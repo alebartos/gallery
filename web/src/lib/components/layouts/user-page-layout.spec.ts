@@ -23,6 +23,11 @@ vi.mock('#lib/components/shared-components/side-bar/UserSidebar.svelte', async (
   return { default: module.default };
 });
 
+vi.mock('#lib/gallery/sidebar/SpaceOnlySidebar.svelte', async () => {
+  const module = await import('#lib/gallery/__mocks__/noop-component.svelte');
+  return { default: module.default };
+});
+
 describe('UserPageLayout header', () => {
   it('keeps long people statistics visible beside a truncating title', async () => {
     await render(UserPageLayout, {

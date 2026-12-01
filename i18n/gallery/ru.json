@@ -1535,6 +1535,7 @@
   "spaces_unlink_library": "Отвязать библиотеку",
   "spaces_unlink_library_confirmation": "Убрать «{name}» из этого Space? Объекты из этой библиотеки больше не будут отображаться в Space.",
   "spaces_unpin": "Открепить",
+  "spaces_upload_owner_hint": "Фото, которые вы загружаете сюда, принадлежат {name}, создателю этого Space, и занимают его хранилище. В вашей собственной библиотеке их не будет.",
   "spaces_upload_to_space": "Загрузить в Space",
   "spaces_was_removed": "Удалён(а) из Space",
   "spatial_scene": "Пространственная сцена",

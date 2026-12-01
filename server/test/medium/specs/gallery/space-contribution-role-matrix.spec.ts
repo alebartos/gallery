@@ -57,6 +57,7 @@ type Op =
   | 'trash-other'
   | 'trash-plain'
   | 'trash-own-in-album'
+  | 'trashable-own'
   | 'set-contributionsOwnedBySpace'
   | 'set-contributorsCanTrashOwnUploads';
 const OPS: Op[] = [
@@ -66,11 +67,12 @@ const OPS: Op[] = [
   'trash-other',
   'trash-plain',
   'trash-own-in-album',
+  'trashable-own',
   'set-contributionsOwnedBySpace',
   'set-contributorsCanTrashOwnUploads',
 ];
 
-type Outcome = 'ok' | 400 | 403 | 409;
+type Outcome = 'ok' | 'ok:0' | 'ok:1' | 400 | 403 | 409;
 
 // ---------------------------------------------------------------------------------------------------------------
 // Truth table (§2.2), restated
@@ -107,6 +109,9 @@ const expectedOutcome = (actor: Actor, setting: Setting, creatorIsOwner: boolean
   }
   if (op === 'upload' || op === 'check') {
     return creatorIsOwner ? 'ok' : 409;
+  }
+  if (op === 'trashable-own') {
+    return setting === 'upload+trash' ? 'ok:1' : 'ok:0';
   }
   if (setting !== 'upload+trash') {
     return 403;
@@ -264,6 +269,7 @@ describe('space contribution role matrix', () => {
             }[op as string];
 
             let outcome: Outcome;
+            let trashableCount: number | undefined;
             try {
               switch (op) {
                 case 'upload': {
@@ -274,6 +280,11 @@ describe('space contribution role matrix', () => {
                 }
                 case 'check': {
                   await sut.checkUpload(auth, world.space.id, { assets: [] });
+                  break;
+                }
+                case 'trashable-own': {
+                  const { ids } = await sut.getTrashable(auth, world.space.id, { ids: [world.own[actor].plain] });
+                  trashableCount = ids.length;
                   break;
                 }
                 case 'set-contributionsOwnedBySpace':
@@ -287,7 +298,7 @@ describe('space contribution role matrix', () => {
                   await sut.trashOwnUploads(auth, world.space.id, { ids: [trashTarget!] });
                 }
               }
-              outcome = 'ok';
+              outcome = trashableCount === undefined ? 'ok' : (`ok:${trashableCount}` as Outcome);
             } catch (error) {
               outcome = outcomeOf(error);
             }
@@ -301,7 +312,7 @@ describe('space contribution role matrix', () => {
             const after = await stateOf(db, world.space.id);
             if (outcome === 'ok' && trashTarget) {
               expect(after.trashed, key).toEqual([trashTarget]);
-            } else if (outcome === 'ok' && op.startsWith('set-')) {
+            } else if ((outcome === 'ok' && op.startsWith('set-')) || op === 'trashable-own') {
               expect(after.trashed, key).toEqual([]);
             } else {
               expect(after, `${key}: a refused call wrote`).toEqual(baseline);

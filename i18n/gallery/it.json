@@ -1534,6 +1534,7 @@
   "spaces_unlink_library": "Scollega libreria",
   "spaces_unlink_library_confirmation": "Rimuovere \"{name}\" da questo Space? Le risorse di questa libreria non appariranno più nello Space.",
   "spaces_unpin": "Rimuovi dai fissati",
+  "spaces_upload_owner_hint": "Le foto che carichi qui appartengono a {name}, il creatore di questo Space, e occupano il suo spazio di archiviazione. Non le troverai nella tua libreria.",
   "spaces_upload_to_space": "Carica nello Space",
   "spaces_was_removed": "È stato rimosso dallo Space",
   "spatial_scene": "Scena spaziale",
