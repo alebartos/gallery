@@ -122,7 +122,7 @@ export class GallerySpaceContributionController {
   @Endpoint({
     summary: 'Which of these photos you may move to the trash',
     description:
-      'Returns the ids among the given ones that the caller uploaded into the space and may move to the trash now. Same access as the trash route; empty when the space does not let members trash their uploads.',
+      "Returns the ids among the given ones that the caller may move to the trash now: their own uploads into the space, or with contributorsCanTrashSpaceAssets any of the custodian's own photos in it. Same access as the trash route; empty when the space does not let members trash their uploads.",
     history: new HistoryBuilder().added('v1').beta('v1'),
   })
   getTrashableUploads(
@@ -139,7 +139,7 @@ export class GallerySpaceContributionController {
   @Endpoint({
     summary: 'Move your uploads into a space to the trash',
     description:
-      "Moves photos the caller uploaded into the space to the custodian's trash. Needs the space settings contributionsOwnedBySpace and contributorsCanTrashOwnUploads. Responds 400, trashing nothing, when any photo is not the caller's own upload into this space or is also in an album or another space.",
+      "Moves photos of the space to the custodian's trash. Needs the space settings contributionsOwnedBySpace and contributorsCanTrashOwnUploads. Without contributorsCanTrashSpaceAssets only the caller's own uploads that are in no album or other space qualify; with it any of the custodian's own photos in the space does, while the custodian is an owner (409 otherwise). Responds 400, trashing nothing, when any photo does not qualify.",
     history: new HistoryBuilder().added('v1').beta('v1'),
   })
   trashOwnUploads(@Auth() auth: AuthDto, @Param() { id }: UUIDParamDto, @Body() dto: BulkIdsDto): Promise<void> {

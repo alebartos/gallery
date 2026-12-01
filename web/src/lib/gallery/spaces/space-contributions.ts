@@ -41,7 +41,7 @@ export const uploadToSpace = async (space: SharedSpaceResponseDto) => {
   }
 };
 
-/** Asks, then moves the caller's own uploads to the space custodian's trash. Returns the trashed ids. */
+/** Asks, then moves the photos to the space custodian's trash, as the server allows. Returns the trashed ids. */
 export const trashOwnSpaceUploads = async (spaceId: string, ids: string[]): Promise<string[]> => {
   const $t = get(t);
   const confirmed = await modalManager.showDialog({

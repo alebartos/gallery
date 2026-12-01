@@ -212,5 +212,31 @@ describe(GallerySpaceContributionService.name, () => {
       expect(mocks.asset.updateAll).not.toHaveBeenCalled();
       expect(mocks.event.emit).not.toHaveBeenCalled();
     });
+
+    it("with contributorsCanTrashSpaceAssets, trashes the custodian's photos in the space", async () => {
+      const s = { ...space(), contributorsCanTrashSpaceAssets: true };
+      const ids = [newUuid()];
+      mocks.sharedSpace.getById.mockResolvedValue(s);
+      membership({ [editor.id]: SharedSpaceRole.Editor, [creator.id]: SharedSpaceRole.Owner });
+      mocks.user.get.mockResolvedValue(creator as never);
+      mocks.sharedSpace.getTrashableSpaceAssets.mockResolvedValue(ids);
+      mocks.asset.updateAll.mockResolvedValue();
+
+      await sut.trashOwnUploads(actor, s.id, { ids });
+
+      expect(mocks.sharedSpace.getTrashableSpaceAssets).toHaveBeenCalledWith(s.id, creator.id, ids);
+      expect(mocks.sharedSpace.getTrashableContributions).not.toHaveBeenCalled();
+      expect(mocks.event.emit).toHaveBeenCalledWith('AssetTrashAll', { assetIds: ids, userId: creator.id });
+    });
+
+    it('with contributorsCanTrashSpaceAssets, trashes nothing once the creator is no longer an owner', async () => {
+      const s = { ...space(), contributorsCanTrashSpaceAssets: true };
+      mocks.sharedSpace.getById.mockResolvedValue(s);
+      membership({ [editor.id]: SharedSpaceRole.Editor, [creator.id]: SharedSpaceRole.Editor });
+
+      await expect(sut.trashOwnUploads(actor, s.id, { ids: [newUuid()] })).rejects.toBeInstanceOf(ConflictException);
+      expect(mocks.sharedSpace.getTrashableSpaceAssets).not.toHaveBeenCalled();
+      expect(mocks.asset.updateAll).not.toHaveBeenCalled();
+    });
   });
 });

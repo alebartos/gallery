@@ -91,6 +91,9 @@ export class SharedSpaceTable {
   @Column({ type: 'boolean', default: false })
   contributorsCanTrashOwnUploads!: Generated<boolean>;
 
+  @Column({ type: 'boolean', default: false })
+  contributorsCanTrashSpaceAssets!: Generated<boolean>;
+
   @Column({ type: 'timestamp with time zone', nullable: true })
   lastActivityAt!: Timestamp | null;
 
