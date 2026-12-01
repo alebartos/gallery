@@ -1,3 +1,4 @@
+import { uploadTarget } from '#lib/gallery/spaces/upload-target.ts';
 import { authManager } from '#lib/managers/auth-manager.svelte.ts';
 import { uploadManager } from '#lib/managers/upload-manager.svelte.ts';
 import { addAssetsToAlbumsMutation } from '#lib/queries/album.query.ts';
@@ -11,7 +12,6 @@ import {
   AssetMediaStatus,
   AssetUploadAction,
   AssetVisibility,
-  checkBulkUpload,
   getBaseUrl,
   type AssetMediaResponseDto,
 } from '@immich/sdk';
@@ -24,7 +24,7 @@ import { handleError } from './handle-error';
 export const uploadExecutionQueue = new ExecutorQueue({ concurrency: 2 });
 
 type FilePickerParam = { multiple?: boolean; extensions?: string[] };
-type FileUploadParam = { multiple?: boolean; albumId?: string };
+type FileUploadParam = { multiple?: boolean; albumId?: string; spaceId?: string };
 
 export const openFilePicker = async (options: FilePickerParam = {}) => {
   const { multiple = true, extensions } = options;
@@ -70,14 +70,14 @@ export const openFilePicker = async (options: FilePickerParam = {}) => {
 };
 
 export const openFileUploadDialog = async (options: FileUploadParam = {}) => {
-  const { albumId, multiple = true } = options;
+  const { albumId, spaceId, multiple = true } = options;
   const extensions = uploadManager.getExtensions();
   const files = await openFilePicker({
     multiple,
     extensions,
   });
 
-  return fileUploadHandler({ files, albumId });
+  return fileUploadHandler({ files, albumId, spaceId });
 };
 
 type FileUploadHandlerParams = Omit<FileUploaderParams, 'deviceAssetId' | 'assetFile'> & {
@@ -87,6 +87,7 @@ type FileUploadHandlerParams = Omit<FileUploaderParams, 'deviceAssetId' | 'asset
 export const fileUploadHandler = async ({
   files,
   albumId,
+  spaceId,
   isLockedAssets = false,
 }: FileUploadHandlerParams): Promise<string[]> => {
   const extensions = uploadManager.getExtensions();
@@ -97,7 +98,9 @@ export const fileUploadHandler = async ({
       const deviceAssetId = getDeviceAssetId(file);
       uploadAssetsStore.addItem({ id: deviceAssetId, file, albumId });
       promises.push(
-        uploadExecutionQueue.addTask(() => fileUploader({ deviceAssetId, assetFile: file, albumId, isLockedAssets })),
+        uploadExecutionQueue.addTask(() =>
+          fileUploader({ deviceAssetId, assetFile: file, albumId, spaceId, isLockedAssets }),
+        ),
       );
     } else {
       toastManager.warning(get(t)('unsupported_file_type', { values: { file: file.name, type: file.type } }), {
@@ -141,6 +144,8 @@ export function hashFile(file: File): Promise<string> {
 type FileUploaderParams = {
   assetFile: File;
   albumId?: string;
+  /** Gallery: upload into this space as a contributor (src/lib/gallery/spaces/upload-target.ts). */
+  spaceId?: string;
   replaceAssetId?: string;
   isLockedAssets?: boolean;
   // TODO rework the asset uploader and remove this
@@ -152,11 +157,13 @@ async function fileUploader({
   assetFile,
   deviceAssetId,
   albumId,
+  spaceId,
   isLockedAssets = false,
 }: FileUploaderParams): Promise<string | undefined> {
   const fileCreatedAt = new Date(assetFile.lastModified).toISOString();
   const $t = get(t);
   const wasInitiallyLoggedIn = !!authManager.authenticated;
+  const target = uploadTarget(spaceId);
 
   uploadAssetsStore.markStarted(deviceAssetId);
 
@@ -184,7 +191,7 @@ async function fileUploader({
 
         const {
           results: [checkUploadResult],
-        } = await checkBulkUpload({ assetBulkUploadCheckDto: { assets: [{ id: assetFile.name, checksum }] } });
+        } = await target.check({ assets: [{ id: assetFile.name, checksum }] });
         if (checkUploadResult && checkUploadResult.action === AssetUploadAction.Reject && checkUploadResult.assetId) {
           responseData = {
             status: AssetMediaStatus.Duplicate,
@@ -202,7 +209,7 @@ async function fileUploader({
 
       uploadAssetsStore.updateItem(deviceAssetId, { message: $t('asset_uploading') });
       const response = await uploadRequest<AssetMediaResponseDto>({
-        url: getBaseUrl() + '/assets' + (queryParams ? `?${queryParams}` : ''),
+        url: getBaseUrl() + target.path + (queryParams ? `?${queryParams}` : ''),
         data: formData,
         onUploadProgress: (event) => uploadAssetsStore.updateProgress(deviceAssetId, event.loaded, event.total),
       });

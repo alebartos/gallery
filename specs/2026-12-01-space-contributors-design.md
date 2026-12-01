@@ -195,43 +195,55 @@ All of it is fork code: `GallerySpaceContributionController` and `SpaceContribut
 
 ## 5. Architecture — web
 
-- Space page: an "Upload" button, visible when `space.contributionsOwnedBySpace && role ≥ Editor`.
-  It reuses the upload manager with a target endpoint override and shows a "photos will belong to
-  {custodian}" hint the first time.
-- Selection bar in a Space: "Move to trash". It is visible when the setting is on and the server
-  marks every selected asset `canTrashAsContributor`, a new optional field on the Space asset
-  response, read as absent → hidden.
-- Space settings (Owner only): the two toggles, with an explanation of ownership.
-- Admin → Users → Edit: a "Space-only account" toggle with help text.
+All new code is under `web/src/lib/gallery/` (`spaces/space-contributions.ts`, `spaces/upload-target.ts`,
+`spaces/TrashOwnUploadsAction.svelte`, `components/spaces/space-contribution-settings.svelte`,
+`admin/SpaceOnlySetting.svelte`). Upstream files get one parameter or one line each.
+
+- Space shell app bar: an "Upload to space" button, visible when `space.contributionsOwnedBySpace`
+  and the caller's role is Editor or Owner. It opens upstream's file picker; `file-uploader.ts` takes
+  an optional `spaceId` and asks `uploadTarget(spaceId)` for the upload path and the duplicate check.
+  When the uploads finish it emits `SpaceAddAssets`, so the Space page refreshes as after "Add photos".
+- Selection bar in a Space: "Move to trash", shown when both settings are on and the caller is Editor
+  or Owner (`SelectionToolbar`'s `space.canTrashOwnUploads`). The server decides per photo and refuses
+  the whole request with a message when one photo is not the caller's own upload, or is also in an
+  album or another Space. A per-asset `canTrashAsContributor` field would hide the button on mixed
+  selections; it is left out of the first slice to keep the Space asset response unchanged.
+- Members page (Owner only): the two switches, with an explanation of ownership. Hidden when the
+  server does not send the fields.
+- Admin → Users → Edit: a "Space-only account" switch, saved on toggle through its own route,
+  hidden for admins and when the server answers 404.
 - Strings: `i18n/gallery/en.json` plus the nine maintained locales.
 
 ## 6. Space-only accounts
 
 ### 6.1 Server enforcement
 
+Fork table `user_space_only (userId PK, createdAt)`, set by an admin through
+`GET|PUT /admin/users/{id}/space-only`; a user reads their own mark at `GET /users/me/space-only`.
+An admin account cannot be space-only (400).
+
 For a user in `user_space_only`:
 
-- `Permission.AssetUpload` for their own id is refused. This is a narrowing, so it lives inline next
-  to the shared-link narrowing, as one fork call. The §4.1 route does not go through it, because it
-  checks the custodian.
-- Partner sharing: they cannot create partners, and nobody can add them as a partner.
-- Albums: they cannot create albums. Being added to someone's album stays allowed, because it is the
-  owner's choice.
-- Library: their timeline, map, memories, people and search scopes resolve to "Spaces I am a member
-  of" only, via the existing viewer-scope hooks with an empty owned set.
+- `Permission.AssetUpload` for their own id is refused. This is a narrowing, so it lives inline in
+  `checkAccess` as one fork call (`access.sharedSpace.isSpaceOnly`). The §4.1 route is unaffected,
+  because the upload runs as the custodian.
 - Quota is **not** touched: `user.quotaSizeInBytes` is upstream's column (rule 1), and forcing it
-  to 0 would lose the admin's value when the flag is cleared. The `Permission.AssetUpload` narrowing
-  above is the enforcement.
+  to 0 would lose the admin's value when the flag is cleared.
+- Nothing already in the library is deleted or hidden when the flag is set.
+
+Withheld from the first slice, because with no way to add photos of their own the account has
+nothing to share: refusing partner sharing and album creation, and narrowing timeline, map, memories,
+people and search to Spaces. They can be added later behind the same flag.
 
 ### 6.2 Web
 
-The landing route redirects to `/spaces`. Photos, Explore, Map, Sharing → Partners, Library, Utilities
-and Upload are hidden. Hiding is cosmetic; §6.1 is the enforcement.
+Only the admin switch. The landing redirect to `/spaces` and hiding Photos, Explore, Map, Partners,
+Library and Upload are left for a follow-up; the server already refuses the uploads.
 
 ### 6.3 Mobile (follow-up)
 
-Backup uploads fail server-side (403). The app shows its normal upload error. A later mobile PR hides
-backup for these users.
+Backup uploads fail server-side (400, no `asset.upload` access). The app shows its normal upload
+error. A later mobile PR hides backup for these users.
 
 ## 7. Security review checklist
 

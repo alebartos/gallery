@@ -692,6 +692,7 @@ DROP TABLE IF EXISTS "shared_space_member_audit" CASCADE;
 DROP TABLE IF EXISTS "shared_space_audit" CASCADE;
 DROP TABLE IF EXISTS "shared_space_asset" CASCADE;
 DROP TABLE IF EXISTS "shared_space_contribution" CASCADE;
+DROP TABLE IF EXISTS "user_space_only" CASCADE;
 DROP TABLE IF EXISTS "shared_space_album_hidden" CASCADE;
 DROP TABLE IF EXISTS "shared_space_album_hidden_audit" CASCADE;
 DROP TABLE IF EXISTS "shared_space_album_user" CASCADE;
@@ -1243,6 +1244,7 @@ DELETE FROM "kysely_migrations"
   '1800000000000-AddAssetFaceVideoFrameTable',
   '1800100000000-AddVideoPetsSampledAt',
   '1801500000000-AddSpaceContributions',
+  '1801600000000-AddUserSpaceOnly',
   -- Pre-rename name, recorded by builds from before the ledger split: this migration was
   -- renumbered off 1793000000000 when fork PR #1060 took that timestamp, but rolling RC instances
   -- had already recorded the pre-rename name. Drop that row too, or upstream's migrator aborts
@@ -1335,7 +1337,7 @@ BEGIN
        'shared_space_face_match_backfill_target',
        'shared_space_asset_audit', 'shared_space_member_audit',
        'shared_space_audit', 'shared_space_asset', 'shared_space_member',
-       'shared_space_contribution',
+       'shared_space_contribution', 'user_space_only',
        'shared_space_album', 'shared_space_album_audit',
        'shared_space_album_user', 'shared_space_album_user_audit',
        'shared_space_album_hidden', 'shared_space_album_hidden_audit',

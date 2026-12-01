@@ -953,6 +953,14 @@ where
       )
   )
 
+-- AccessRepository.sharedSpace.isSpaceOnly
+select
+  "userId"
+from
+  "user_space_only"
+where
+  "userId" = $1
+
 -- AccessRepository.sharedSpace.checkMemberAccess
 select
   "shared_space_member"."spaceId"

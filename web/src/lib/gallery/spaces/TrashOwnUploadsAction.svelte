@@ -1,0 +1,35 @@
+<script lang="ts">
+  import { trashOwnSpaceUploads } from '#lib/gallery/spaces/space-contributions.ts';
+  import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
+  import { IconButton } from '@immich/ui';
+  import { mdiDeleteOutline } from '@mdi/js';
+  import { t } from 'svelte-i18n';
+
+  interface Props {
+    spaceId: string;
+    onTrash?: (assetIds: string[]) => void;
+  }
+
+  let { spaceId, onTrash }: Props = $props();
+
+  const trash = async () => {
+    const trashed = await trashOwnSpaceUploads(
+      spaceId,
+      assetMultiSelectManager.assets.map((asset) => asset.id),
+    );
+    if (trashed.length > 0) {
+      assetMultiSelectManager.clear();
+      onTrash?.(trashed);
+    }
+  };
+</script>
+
+<IconButton
+  shape="round"
+  color="secondary"
+  variant="ghost"
+  aria-label={$t('spaces_trash_own_uploads')}
+  icon={mdiDeleteOutline}
+  onclick={trash}
+  data-testid="space-trash-own-uploads"
+/>
