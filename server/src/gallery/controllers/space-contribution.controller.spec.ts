@@ -76,4 +76,21 @@ describe(GallerySpaceContributionController.name, () => {
       expect(service.trashOwnUploads).toHaveBeenCalledWith(undefined, id, { ids });
     });
   });
+
+  describe('POST /assets/space-contributions/:id/remove-from-albums', () => {
+    it('should be an authenticated route', async () => {
+      await request(ctx.getHttpServer()).post(`/assets/space-contributions/${factory.uuid()}/remove-from-albums`);
+      expect(ctx.authenticate).toHaveBeenCalled();
+    });
+
+    it('removes the given ids for the caller', async () => {
+      const id = factory.uuid();
+      const ids = [factory.uuid()];
+      const { status } = await request(ctx.getHttpServer())
+        .post(`/assets/space-contributions/${id}/remove-from-albums`)
+        .send({ ids });
+      expect(status).toBe(204);
+      expect(service.removeFromAlbums).toHaveBeenCalledWith(undefined, id, { ids });
+    });
+  });
 });

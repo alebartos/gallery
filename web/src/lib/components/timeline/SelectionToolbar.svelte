@@ -70,6 +70,8 @@
       members?: SharedSpaceMemberResponseDto[];
       /** Gallery space contributors: the caller may trash their own uploads here. */
       canTrashOwnUploads?: boolean;
+      /** Gallery space contributors: the caller may remove the creator's photos from the space's albums. */
+      canRemoveFromSpaceAlbums?: boolean;
     };
     downloadFilename?: string;
     /** Remove-from-album / remove-from-space result handler. */
@@ -257,8 +259,14 @@
            mirroring the album page. A surface only ever has one of the two removes. -->
       <RemoveFromSpaceAction spaceId={space.id} {onRemove} />
     {/if}
-    {#if space?.canTrashOwnUploads}
-      <TrashOwnUploadsAction spaceId={space.id} onTrash={onAssetDelete} />
+    {#if space?.canTrashOwnUploads || space?.canRemoveFromSpaceAlbums}
+      <TrashOwnUploadsAction
+        spaceId={space.id}
+        canTrash={space.canTrashOwnUploads}
+        canRemove={space.canRemoveFromSpaceAlbums}
+        onTrash={onAssetDelete}
+        {onRemove}
+      />
     {/if}
     <ButtonContextMenu icon={mdiDotsVertical} title={$t('menu')} offset={{ x: 175, y: 25 }}>
       {#if caps.canDownload}

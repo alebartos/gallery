@@ -5,22 +5,24 @@ Space contributors: ACTOR × SPACE SETTINGS × CREATOR STATUS × OPERATION matri
 The access and RBAC oracles do not reach these gates (nothing is widened through `checkAccess`), so this file is
 their RBAC guarantee (CLAUDE.md rule 7). Every combination is enumerated:
   actors     the creator (Owner), a co-owner, an editor, a viewer, a non-member, a non-member server admin
-  settings   contributions off | uploads on | uploads and trash on | uploads, trash and trash of the custodian's photos
+  settings   contributions off | uploads on | uploads and trash on | uploads, trash and creatorPhotoAction 'trash' |
+             uploads and creatorPhotoAction 'removeFromAlbum'
   creator    still an Owner | demoted to Editor (the co-owner stays Owner)
   operations getUploader (the upload gate), checkUpload, trash of: own upload, another member's upload, a space photo
-             nobody contributed, an own upload that is also in an album, a photo another member owns; and the three
-             settings through
+             nobody contributed, an own upload that is also in an album, a photo another member owns, a custodian photo
+             shown only through a linked album; removal from linked albums of that photo and of an own upload placed
+             directly; and the three settings through
              SharedSpaceService.update
 
 Expectations come from `expectedOutcome`, a restatement of §2.2 that imports nothing from the service. After every
 denied call the database is checked: no photo trashed, settings unchanged. The outcome grid is snapshotted.
 Mutation-check: removing the role check, the `contributionsOwnedBySpace` check, the trash setting check, the
-album/other-space rule in getTrashableContributions, the custodian check or the owner rule in getTrashableSpaceAssets
-each fails this spec.
+album/other-space rule in getTrashableContributions, the custodian check, or the owner rule in getSpaceCreatorAssets or
+getSpaceAlbumAssets each fails this spec.
 */
 import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import { Kysely } from 'kysely';
-import { AssetStatus, SharedSpaceRole } from 'src/enum.js';
+import { AssetStatus, SharedSpaceRole, SpaceCreatorPhotoAction } from 'src/enum.js';
 import { GallerySpaceContributionService } from 'src/gallery/services/space-contribution.service.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
 import { AlbumRepository } from 'src/repositories/album.repository.js';
@@ -49,7 +51,7 @@ beforeAll(async () => {
 const ACTORS = ['creator', 'co-owner', 'editor', 'viewer', 'non-member', 'non-member-admin'] as const;
 type Actor = (typeof ACTORS)[number];
 
-const SETTINGS = ['off', 'upload', 'upload+trash', 'upload+trash+all'] as const;
+const SETTINGS = ['off', 'upload', 'upload+trash', 'upload+trash+all', 'upload+remove'] as const;
 type Setting = (typeof SETTINGS)[number];
 
 type Op =
@@ -60,10 +62,14 @@ type Op =
   | 'trash-plain'
   | 'trash-own-in-album'
   | 'trash-foreign'
+  | 'trash-linked'
   | 'trashable-own'
+  | 'remove-linked'
+  | 'remove-direct'
+  | 'removable-linked'
   | 'set-contributionsOwnedBySpace'
   | 'set-contributorsCanTrashOwnUploads'
-  | 'set-contributorsCanTrashSpaceAssets';
+  | 'set-creatorPhotoAction';
 const OPS: Op[] = [
   'upload',
   'check',
@@ -72,10 +78,14 @@ const OPS: Op[] = [
   'trash-plain',
   'trash-own-in-album',
   'trash-foreign',
+  'trash-linked',
   'trashable-own',
+  'remove-linked',
+  'remove-direct',
+  'removable-linked',
   'set-contributionsOwnedBySpace',
   'set-contributorsCanTrashOwnUploads',
-  'set-contributorsCanTrashSpaceAssets',
+  'set-creatorPhotoAction',
 ];
 
 type Outcome = 'ok' | 'ok:0' | 'ok:1' | 400 | 403 | 409;
@@ -116,8 +126,24 @@ const expectedOutcome = (actor: Actor, setting: Setting, creatorIsOwner: boolean
   if (op === 'upload' || op === 'check') {
     return creatorIsOwner ? 'ok' : 409;
   }
+  if (op === 'remove-linked' || op === 'remove-direct' || op === 'removable-linked') {
+    // Removal from the space's albums: only with creatorPhotoAction 'removeFromAlbum', and only with a custodian.
+    if (setting !== 'upload+remove') {
+      return op === 'removable-linked' ? 'ok:0' : 403;
+    }
+    if (!creatorIsOwner) {
+      return 409;
+    }
+    if (op === 'removable-linked') {
+      return 'ok:1';
+    }
+    return op === 'remove-linked' ? 'ok' : 400;
+  }
+  if (setting === 'upload+remove') {
+    return op === 'trashable-own' ? 'ok:0' : 403;
+  }
   if (setting === 'upload+trash+all') {
-    // Any of the custodian's own photos in the space, albums and other spaces included, while there is a custodian.
+    // Any of the custodian's own photos shown in the space, linked albums included, while there is a custodian.
     if (!creatorIsOwner) {
       return 409;
     }
@@ -174,7 +200,12 @@ const buildWorld = async (ctx: MediumTestContext, setting: Setting, creatorIsOwn
     faceRecognitionEnabled: false,
     contributionsOwnedBySpace: setting !== 'off',
     contributorsCanTrashOwnUploads: setting.startsWith('upload+trash'),
-    contributorsCanTrashSpaceAssets: setting === 'upload+trash+all',
+    creatorPhotoAction:
+      setting === 'upload+trash+all'
+        ? SpaceCreatorPhotoAction.Trash
+        : setting === 'upload+remove'
+          ? SpaceCreatorPhotoAction.RemoveFromAlbum
+          : SpaceCreatorPhotoAction.None,
   });
   const members: Array<[Actor | 'other-editor', SharedSpaceRole]> = [
     ['creator', creatorIsOwner ? SharedSpaceRole.Owner : SharedSpaceRole.Editor],
@@ -220,9 +251,22 @@ const buildWorld = async (ctx: MediumTestContext, setting: Setting, creatorIsOwn
   const { asset: foreignAsset } = await ctx.newAsset({ ownerId: users['other-editor'].id });
   await ctx.newSharedSpaceAsset({ spaceId: space.id, assetId: foreignAsset.id, addedById: users['other-editor'].id });
   const foreign = foreignAsset.id;
+  // A custodian photo shown in the space only through an album of theirs linked to it.
+  const { result: linkedAlbum } = await ctx.newAlbum({ ownerId: users.creator.id, albumName: 'linked album' });
+  await ctx.newSharedSpaceAlbum({ spaceId: space.id, albumId: linkedAlbum.id, addedById: users.creator.id });
+  const { asset: linkedAsset } = await ctx.newAsset({ ownerId: users.creator.id });
+  await ctx.newAlbumAsset({ albumId: linkedAlbum.id, assetId: linkedAsset.id });
+  const linked = linkedAsset.id;
 
-  return { users, space, own, other, plain, foreign };
+  return { users, space, own, other, plain, foreign, linked, linkedAlbumId: linkedAlbum.id };
 };
+
+// The settings part of a state: a settings change may alter it, nothing else.
+const pick = ({ contributionsOwnedBySpace, contributorsCanTrashOwnUploads, creatorPhotoAction }: State) => ({
+  contributionsOwnedBySpace,
+  contributorsCanTrashOwnUploads,
+  creatorPhotoAction,
+});
 
 const authOf = (user: User) => factory.auth({ user: { id: user.id, email: user.email, isAdmin: user.isAdmin } });
 
@@ -239,21 +283,31 @@ const outcomeOf = (error: unknown): Outcome => {
   throw error;
 };
 
-const stateOf = async (db: Kysely<DB>, spaceId: string) => {
+const stateOf = async (db: Kysely<DB>, spaceId: string, ownerIds: string[], linkedAlbumId: string) => {
   const trashed = await db
     .selectFrom('asset')
-    .innerJoin('shared_space_asset', 'shared_space_asset.assetId', 'asset.id')
     .select('asset.id')
-    .where('shared_space_asset.spaceId', '=', spaceId)
+    .where('asset.ownerId', 'in', ownerIds)
     .where('asset.deletedAt', 'is not', null)
+    .execute();
+  const inLinkedAlbum = await db
+    .selectFrom('album_asset')
+    .select('assetId')
+    .where('albumId', '=', linkedAlbumId)
     .execute();
   const space = await db
     .selectFrom('shared_space')
-    .select(['contributionsOwnedBySpace', 'contributorsCanTrashOwnUploads', 'contributorsCanTrashSpaceAssets'])
+    .select(['contributionsOwnedBySpace', 'contributorsCanTrashOwnUploads', 'creatorPhotoAction'])
     .where('id', '=', spaceId)
     .executeTakeFirstOrThrow();
-  return { trashed: trashed.map(({ id }) => id).toSorted(), ...space };
+  return {
+    trashed: trashed.map(({ id }) => id).toSorted(),
+    inLinkedAlbum: inLinkedAlbum.map(({ assetId }) => assetId).toSorted(),
+    ...space,
+  };
 };
+
+type State = Awaited<ReturnType<typeof stateOf>>;
 
 // ---------------------------------------------------------------------------------------------------------------
 // Spec
@@ -276,7 +330,9 @@ describe('space contribution role matrix', () => {
     for (const setting of SETTINGS) {
       for (const creatorIsOwner of [true, false]) {
         const world = await buildWorld(ctx, setting, creatorIsOwner);
-        const baseline = await stateOf(db, world.space.id);
+        const owners = [world.users.creator.id, world.users['other-editor'].id];
+        const state = () => stateOf(db, world.space.id, owners, world.linkedAlbumId);
+        const baseline = await state();
 
         for (const actor of ACTORS) {
           const auth = authOf(world.users[actor]);
@@ -288,7 +344,11 @@ describe('space contribution role matrix', () => {
               'trash-plain': world.plain,
               'trash-own-in-album': world.own[actor].inAlbum,
               'trash-foreign': world.foreign,
+              'trash-linked': world.linked,
             }[op as string];
+            const removeTarget = { 'remove-linked': world.linked, 'remove-direct': world.own[actor].plain }[
+              op as string
+            ];
 
             let outcome: Outcome;
             let trashableCount: number | undefined;
@@ -309,15 +369,30 @@ describe('space contribution role matrix', () => {
                   trashableCount = ids.length;
                   break;
                 }
+                case 'removable-linked': {
+                  const { ids } = await sut.getRemovable(auth, world.space.id, { ids: [world.linked] });
+                  trashableCount = ids.length;
+                  break;
+                }
+                case 'remove-linked':
+                case 'remove-direct': {
+                  await sut.removeFromAlbums(auth, world.space.id, { ids: [removeTarget!] });
+                  break;
+                }
                 case 'set-contributionsOwnedBySpace':
-                case 'set-contributorsCanTrashOwnUploads':
-                case 'set-contributorsCanTrashSpaceAssets': {
-                  const field = op.slice(4) as
-                    | 'contributionsOwnedBySpace'
-                    | 'contributorsCanTrashOwnUploads'
-                    | 'contributorsCanTrashSpaceAssets';
+                case 'set-contributorsCanTrashOwnUploads': {
+                  const field = op.slice(4) as 'contributionsOwnedBySpace' | 'contributorsCanTrashOwnUploads';
                   const result = await spaces.update(auth, world.space.id, { [field]: !baseline[field] });
                   expect(result[field], key).toBe(!baseline[field]);
+                  break;
+                }
+                case 'set-creatorPhotoAction': {
+                  const value =
+                    baseline.creatorPhotoAction === SpaceCreatorPhotoAction.Trash
+                      ? SpaceCreatorPhotoAction.RemoveFromAlbum
+                      : SpaceCreatorPhotoAction.Trash;
+                  const result = await spaces.update(auth, world.space.id, { creatorPhotoAction: value });
+                  expect(result.creatorPhotoAction, key).toBe(value);
                   break;
                 }
                 default: {
@@ -335,27 +410,36 @@ describe('space contribution role matrix', () => {
               mismatches.push(`${key}: expected ${expected}, got ${outcome}`);
             }
 
-            const after = await stateOf(db, world.space.id);
+            const after = await state();
             if (outcome === 'ok' && trashTarget) {
               expect(after.trashed, key).toEqual([trashTarget]);
-            } else if ((outcome === 'ok' && op.startsWith('set-')) || op === 'trashable-own') {
+              expect(after.inLinkedAlbum, key).toEqual(baseline.inLinkedAlbum);
+            } else if (outcome === 'ok' && removeTarget) {
               expect(after.trashed, key).toEqual([]);
+              expect(after.inLinkedAlbum, key).toEqual(baseline.inLinkedAlbum.filter((id) => id !== removeTarget));
+            } else if (outcome === 'ok' && op.startsWith('set-')) {
+              expect({ ...after, ...pick(baseline) }, key).toEqual(baseline);
             } else {
-              expect(after, `${key}: a refused call wrote`).toEqual(baseline);
+              expect(after, `${key}: a call that writes nothing wrote`).toEqual(baseline);
             }
 
             // Back to the baseline for the next case.
             await db
               .updateTable('asset')
               .set({ deletedAt: null, status: AssetStatus.Active })
-              .where('ownerId', 'in', [world.users.creator.id, world.users['other-editor'].id])
+              .where('ownerId', 'in', owners)
+              .execute();
+            await db
+              .insertInto('album_asset')
+              .values(baseline.inLinkedAlbum.map((assetId) => ({ albumId: world.linkedAlbumId, assetId })))
+              .onConflict((oc) => oc.doNothing())
               .execute();
             await db
               .updateTable('shared_space')
               .set({
                 contributionsOwnedBySpace: baseline.contributionsOwnedBySpace,
                 contributorsCanTrashOwnUploads: baseline.contributorsCanTrashOwnUploads,
-                contributorsCanTrashSpaceAssets: baseline.contributorsCanTrashSpaceAssets,
+                creatorPhotoAction: baseline.creatorPhotoAction,
               })
               .where('id', '=', world.space.id)
               .execute();
