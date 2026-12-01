@@ -87,6 +87,17 @@ user delete.
 Row 7 keeps a contributor from pulling a photo out of places the custodian has put it since the
 upload. A trash request is all or nothing: one failing id refuses the whole request with no write.
 
+### 2.3 Trash the custodian's photos (`contributorsCanTrashSpaceAssets`)
+
+A third owner-only switch, off by default, shown only while the trash switch is on. It widens rows 5,
+6 and 7: a contributor may move **any of the custodian's own photos placed directly in the Space** to
+the custodian's trash, also when the photo is in an album or another Space (it then leaves those too).
+It never reaches a photo another member owns (400) or one in the locked folder, and it needs a
+custodian: with the creator no longer an Owner every trash request answers 409. The confirmation
+dialog no longer says "you uploaded", because the selection may hold the custodian's photos.
+Migration `1801700000000-AddSpaceTrashSpaceAssets`; an older server lacks the field and the web hides
+the switch.
+
 ## 3. Scope
 
 ### 3.1 In scope
