@@ -3664,3 +3664,65 @@ order by
   "combined"."spaceId" asc
 limit
   $8
+
+-- SharedSpaceRepository.isContribution
+select
+  "assetId"
+from
+  "shared_space_contribution"
+where
+  "spaceId" = $1
+  and "assetId" = $2
+  and "uploadedById" = $3
+
+-- SharedSpaceRepository.getTrashableContributions
+select
+  "shared_space_contribution"."assetId"
+from
+  "shared_space_contribution"
+  inner join "asset" on "asset"."id" = "shared_space_contribution"."assetId"
+  inner join "shared_space_asset" on "shared_space_asset"."assetId" = "shared_space_contribution"."assetId"
+  and "shared_space_asset"."spaceId" = "shared_space_contribution"."spaceId"
+where
+  "shared_space_contribution"."spaceId" = $1
+  and "shared_space_contribution"."uploadedById" = $2
+  and "shared_space_contribution"."assetId" in ($3)
+  and "asset"."ownerId" = $4
+  and "asset"."deletedAt" is null
+  and not (
+    exists (
+      select
+      from
+        "album_asset"
+      where
+        "album_asset"."assetId" = "shared_space_contribution"."assetId"
+    )
+    or exists (
+      select
+      from
+        "album_space_asset"
+      where
+        "album_space_asset"."assetId" = "shared_space_contribution"."assetId"
+    )
+    or exists (
+      select
+      from
+        "shared_space_asset" as "other"
+      where
+        "other"."assetId" = "shared_space_contribution"."assetId"
+        and "other"."spaceId" <> "shared_space_contribution"."spaceId"
+    )
+  )
+
+-- SharedSpaceRepository.getSpaceDuplicatesByChecksums
+select
+  "asset"."id",
+  "asset"."checksum"
+from
+  "asset"
+  inner join "shared_space_asset" on "shared_space_asset"."assetId" = "asset"."id"
+where
+  "shared_space_asset"."spaceId" = $1
+  and "asset"."ownerId" = $2
+  and "asset"."checksum" in ($3)
+  and "asset"."deletedAt" is null

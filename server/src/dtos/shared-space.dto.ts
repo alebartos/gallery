@@ -38,6 +38,14 @@ const SharedSpaceUpdateSchema = z
       .nullable()
       .optional()
       .describe('Let editors change viewer and editor roles (null follows the server setting)'),
+    contributionsOwnedBySpace: z
+      .boolean()
+      .optional()
+      .describe("Let editors upload into the space; the uploads belong to the space's custodian (owner only)"),
+    contributorsCanTrashOwnUploads: z
+      .boolean()
+      .optional()
+      .describe('Let members move to the trash the photos they uploaded into the space (owner only)'),
   })
   .meta({ id: 'SharedSpaceUpdateDto' });
 
@@ -119,6 +127,14 @@ const SharedSpaceResponseSchema = z
     color: UserAvatarColorSchema.nullable().optional().describe('Space color'),
     faceRecognitionEnabled: z.boolean().optional().describe('Whether face recognition is enabled for this space'),
     petsEnabled: z.boolean().optional().describe('Whether pets are shown in space people list'),
+    contributionsOwnedBySpace: z
+      .boolean()
+      .optional()
+      .describe("Whether editors can upload into the space, the uploads belonging to the space's custodian"),
+    contributorsCanTrashOwnUploads: z
+      .boolean()
+      .optional()
+      .describe('Whether members can move to the trash the photos they uploaded into the space'),
     hasPets: z.boolean().optional().describe('Whether any pet-type persons exist in this space'),
     lastActivityAt: z.string().nullable().optional().describe('Last activity timestamp (most recent asset add)'),
     recentAssetIds: z.array(z.string()).optional().describe('Recent asset IDs for collage display (up to 4)'),

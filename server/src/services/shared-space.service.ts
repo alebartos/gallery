@@ -443,12 +443,15 @@ export class SharedSpaceService extends BaseService {
     // cover are editor-level. The check runs against the WHOLE dto before any write, so a mixed
     // payload from an editor is rejected outright rather than partially applied.
     // The member-management switches are owner-only too, including a reset to null: an editor must not be
-    // able to undo an owner's choice.
+    // able to undo an owner's choice. So are the two contributor switches: they decide who may write into the
+    // custodian's library (specs/2026-12-01-space-contributors-design.md).
     const isOwnerOnlySettingsUpdate =
       dto.faceRecognitionEnabled !== undefined ||
       dto.petsEnabled !== undefined ||
       dto.editorsCanAddMembers !== undefined ||
-      dto.editorsCanChangeRoles !== undefined;
+      dto.editorsCanChangeRoles !== undefined ||
+      dto.contributionsOwnedBySpace !== undefined ||
+      dto.contributorsCanTrashOwnUploads !== undefined;
     const minimumRole = isOwnerOnlySettingsUpdate ? SharedSpaceRole.Owner : SharedSpaceRole.Editor;
     const callerMembership = await this.requireRole(auth, id, minimumRole);
 
@@ -494,6 +497,12 @@ export class SharedSpaceService extends BaseService {
     }
     if (dto.editorsCanChangeRoles !== undefined) {
       updatePayload.editorsCanChangeRoles = dto.editorsCanChangeRoles;
+    }
+    if (dto.contributionsOwnedBySpace !== undefined) {
+      updatePayload.contributionsOwnedBySpace = dto.contributionsOwnedBySpace;
+    }
+    if (dto.contributorsCanTrashOwnUploads !== undefined) {
+      updatePayload.contributorsCanTrashOwnUploads = dto.contributorsCanTrashOwnUploads;
     }
 
     const space =
@@ -4740,6 +4749,8 @@ export class SharedSpaceService extends BaseService {
     color?: string | null;
     faceRecognitionEnabled?: boolean;
     petsEnabled?: boolean;
+    contributionsOwnedBySpace?: boolean;
+    contributorsCanTrashOwnUploads?: boolean;
     lastActivityAt?: Date | null;
   }): SharedSpaceResponseDto {
     return {
@@ -4754,6 +4765,8 @@ export class SharedSpaceService extends BaseService {
       color: (space.color as UserAvatarColor) ?? null,
       faceRecognitionEnabled: space.faceRecognitionEnabled ?? true,
       petsEnabled: space.petsEnabled ?? true,
+      contributionsOwnedBySpace: space.contributionsOwnedBySpace ?? false,
+      contributorsCanTrashOwnUploads: space.contributorsCanTrashOwnUploads ?? false,
       lastActivityAt: space.lastActivityAt ? space.lastActivityAt.toISOString() : null,
     };
   }
