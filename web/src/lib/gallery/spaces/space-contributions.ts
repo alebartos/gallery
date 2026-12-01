@@ -16,11 +16,28 @@ export const canUploadToSpace = (space: SharedSpaceResponseDto, role: string | u
 export const canTrashOwnUploads = (space: SharedSpaceResponseDto, role: string | undefined) =>
   canUploadToSpace(space, role) && !!space.contributorsCanTrashOwnUploads;
 
-/** Picks files and uploads them into the space; the space page refreshes through its SpaceAddAssets listener. */
-export const uploadToSpace = async (spaceId: string) => {
-  const assetIds = await openFileUploadDialog({ spaceId });
+const hintKey = (spaceId: string) => `gallery-space-upload-hint-${spaceId}`;
+
+/**
+Picks files and uploads them into the space; the space page refreshes through its SpaceAddAssets listener. The first
+time in a space it says whose library the photos land in, because they are no longer the uploader's.
+*/
+export const uploadToSpace = async (space: SharedSpaceResponseDto) => {
+  if (!localStorage.getItem(hintKey(space.id))) {
+    const $t = get(t);
+    const owner = space.members?.find((member) => member.userId === space.createdById)?.name ?? '';
+    const confirmed = await modalManager.showDialog({
+      title: $t('spaces_upload_to_space'),
+      prompt: $t('spaces_upload_owner_hint', { values: { name: owner } }),
+    });
+    if (!confirmed) {
+      return;
+    }
+    localStorage.setItem(hintKey(space.id), '1');
+  }
+  const assetIds = await openFileUploadDialog({ spaceId: space.id });
   if (assetIds.length > 0) {
-    eventManager.emit('SpaceAddAssets', { assetIds, spaceId, hiddenFromMyTimeline: false });
+    eventManager.emit('SpaceAddAssets', { assetIds, spaceId: space.id, hiddenFromMyTimeline: false });
   }
 };
 

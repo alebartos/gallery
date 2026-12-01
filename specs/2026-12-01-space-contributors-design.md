@@ -97,6 +97,8 @@ upload. A trash request is all or nothing: one failing id refuses the whole requ
   - `POST /assets/space-contributions/{id}/check` (same body as `POST /assets/bulk-upload-check`);
   - `POST /assets/space-contributions/{id}/trash` (`{ ids }`). This is a narrow grant, not a
     widening of `Permission.AssetDelete`.
+  - `POST /assets/space-contributions/{id}/trashable` (`{ ids }` → `{ ids }`), the same rules as a
+    read, so the web shows "Move to trash" only when it would succeed.
 - The two Space settings in the Space settings UI. They are shown to Owners only.
 - The "Space-only account" toggle in the admin user edit modal.
 - Web: an "Upload to this Space" action in the Space page, and "Move to trash" on a selection inside
@@ -203,11 +205,12 @@ All new code is under `web/src/lib/gallery/` (`spaces/space-contributions.ts`, `
   and the caller's role is Editor or Owner. It opens upstream's file picker; `file-uploader.ts` takes
   an optional `spaceId` and asks `uploadTarget(spaceId)` for the upload path and the duplicate check.
   When the uploads finish it emits `SpaceAddAssets`, so the Space page refreshes as after "Add photos".
-- Selection bar in a Space: "Move to trash", shown when both settings are on and the caller is Editor
-  or Owner (`SelectionToolbar`'s `space.canTrashOwnUploads`). The server decides per photo and refuses
-  the whole request with a message when one photo is not the caller's own upload, or is also in an
-  album or another Space. A per-asset `canTrashAsContributor` field would hide the button on mixed
-  selections; it is left out of the first slice to keep the Space asset response unchanged.
+  The first upload into a Space asks for confirmation, naming the custodian whose library and quota
+  the photos go to (remembered per Space in the browser).
+- Selection bar in a Space: "Move to trash", when both settings are on and the caller is Editor or
+  Owner (`SelectionToolbar`'s `space.canTrashOwnUploads`). The button appears only when
+  `POST /assets/space-contributions/{id}/trashable` returns every selected id, so mixed selections
+  never show it. The Space asset response stays unchanged. The trash route checks again.
 - Members page (Owner only): the two switches, with an explanation of ownership. Hidden when the
   server does not send the fields.
 - Admin → Users → Edit: a "Space-only account" switch, saved on toggle through its own route,
@@ -237,8 +240,10 @@ people and search to Spaces. They can be added later behind the same flag.
 
 ### 6.2 Web
 
-Only the admin switch. The landing redirect to `/spaces` and hiding Photos, Explore, Map, Partners,
-Library and Upload are left for a follow-up; the server already refuses the uploads.
+The `(user)` layout loads `GET /users/me/space-only` once per signed-in user (`spaceOnlyManager`).
+For a space-only account the Photos route redirects to `/spaces`, the sidebar is a fork
+`SpaceOnlySidebar` (Spaces only), and the navigation bar has no upload button. Hiding is cosmetic;
+§6.1 is the enforcement. An older server (404) reads as not space-only.
 
 ### 6.3 Mobile (follow-up)
 

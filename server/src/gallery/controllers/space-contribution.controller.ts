@@ -116,6 +116,23 @@ export class GallerySpaceContributionController {
     return this.service.checkUpload(auth, id, dto);
   }
 
+  @Post('space-contributions/:id/trashable')
+  @Authenticated({ permission: Permission.AssetDelete })
+  @HttpCode(HttpStatus.OK)
+  @Endpoint({
+    summary: 'Which of these photos you may move to the trash',
+    description:
+      'Returns the ids among the given ones that the caller uploaded into the space and may move to the trash now. Same access as the trash route; empty when the space does not let members trash their uploads.',
+    history: new HistoryBuilder().added('v1').beta('v1'),
+  })
+  getTrashableUploads(
+    @Auth() auth: AuthDto,
+    @Param() { id }: UUIDParamDto,
+    @Body() dto: BulkIdsDto,
+  ): Promise<BulkIdsDto> {
+    return this.service.getTrashable(auth, id, dto);
+  }
+
   @Post('space-contributions/:id/trash')
   @Authenticated({ permission: Permission.AssetDelete })
   @HttpCode(HttpStatus.NO_CONTENT)
