@@ -1534,6 +1534,7 @@
   "spaces_unlink_library": "Bibliotheek ontkoppelen",
   "spaces_unlink_library_confirmation": "\"{name}\" uit deze Space verwijderen? Items uit deze bibliotheek verschijnen niet meer in de Space.",
   "spaces_unpin": "Losmaken",
+  "spaces_upload_owner_hint": "Foto's die je hier uploadt, zijn van {name}, de maker van deze Space, en gebruiken diens opslag. Je vindt ze niet in je eigen bibliotheek.",
   "spaces_upload_to_space": "Uploaden naar Space",
   "spaces_was_removed": "Is uit de Space verwijderd",
   "spatial_scene": "Ruimtelijke scène",

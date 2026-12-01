@@ -1548,6 +1548,7 @@
   "spaces_unlink_library": "取消連結媒體庫",
   "spaces_unlink_library_confirmation": "要將「{name}」從此 Space 中移除嗎？該媒體庫中的項目將不再顯示於此 Space。",
   "spaces_unpin": "取消釘選",
+  "spaces_upload_owner_hint": "您在此上傳的照片歸此 Space 的建立者 {name} 所有，並佔用其儲存空間。您不會在自己的圖庫中看到它們。",
   "spaces_upload_to_space": "上傳到 Space",
   "spaces_was_removed": "已從此 Space 中移除",
   "spatial_scene": "空間場景",

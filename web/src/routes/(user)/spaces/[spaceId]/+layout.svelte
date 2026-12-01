@@ -270,7 +270,7 @@
               size="small"
               color="secondary"
               leadingIcon={mdiUpload}
-              onclick={() => void uploadToSpace(space.id)}
+              onclick={() => void uploadToSpace(space)}
               aria-label={$t('spaces_upload_to_space')}
               data-testid="space-upload"
             >

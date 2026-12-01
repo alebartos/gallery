@@ -5783,6 +5783,73 @@
         "x-immich-state": "Beta"
       }
     },
+    "/assets/space-contributions/{id}/trashable": {
+      "post": {
+        "description": "Returns the ids among the given ones that the caller uploaded into the space and may move to the trash now. Same access as the trash route; empty when the space does not let members trash their uploads.",
+        "operationId": "getTrashableUploads",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkIdsDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkIdsDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Which of these photos you may move to the trash",
+        "tags": [
+          "Assets"
+        ],
+        "x-immich-history": [
+          {
+            "version": "v1",
+            "state": "Added"
+          },
+          {
+            "version": "v1",
+            "state": "Beta"
+          }
+        ],
+        "x-immich-permission": "asset.delete",
+        "x-immich-state": "Beta"
+      }
+    },
     "/assets/spaces": {
       "post": {
         "description": "For each given asset the caller can read, the IDs of the caller's spaces that show it by any path: added to the space, in an album linked to it, or in a library linked to it, hidden from the timeline or not. Assets in none of them are left out, and hidden, locked and trashed assets are in none.",
