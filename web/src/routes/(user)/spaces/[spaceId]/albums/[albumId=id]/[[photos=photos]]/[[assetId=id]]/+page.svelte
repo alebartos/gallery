@@ -16,6 +16,7 @@
   import TimelineGroupingControl from '#lib/components/timeline/TimelineGroupingControl.svelte';
   import { addAssetsToAlbumWithOutcome } from '#lib/gallery/album/album-add.ts';
   import { createAlbumPickerFilters, createAlbumTimeline } from '#lib/gallery/filtered-timeline/album-timeline.ts';
+  import { canRemoveFromSpaceAlbums, canTrashOwnUploads } from '#lib/gallery/spaces/space-contributions.ts';
   import AlbumStackEvents from '#lib/gallery/stack/AlbumStackEvents.svelte';
   import AlbumStackMenuOptions from '#lib/gallery/stack/AlbumStackMenuOptions.svelte';
   import { AssetMultiSelectManager, assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
@@ -466,7 +467,13 @@
     timelineManager={filtered.showSearchResults ? undefined : timelineManager}
     assetInteraction={assetMultiSelectManager}
     {album}
-    space={{ id: space.id, canWrite: isSpaceEditor, members }}
+    space={{
+      id: space.id,
+      canWrite: isSpaceEditor,
+      members,
+      canTrashOwnUploads: canTrashOwnUploads(space, currentMember?.role),
+      canRemoveFromSpaceAlbums: canRemoveFromSpaceAlbums(space, currentMember?.role),
+    }}
     downloadFilename={`${album.albumName}.zip`}
     onSelectAll={filtered.onSelectAll}
     onRemove={handleRemoveAssets}

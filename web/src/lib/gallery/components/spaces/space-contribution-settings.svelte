@@ -1,6 +1,6 @@
 <script lang="ts">
-  import type { SharedSpaceResponseDto, SharedSpaceUpdateDto } from '@immich/sdk';
-  import { Field, Switch } from '@immich/ui';
+  import { SpaceCreatorPhotoAction, type SharedSpaceResponseDto, type SharedSpaceUpdateDto } from '@immich/sdk';
+  import { Field, Select, Switch, type SelectOption } from '@immich/ui';
   import { t } from 'svelte-i18n';
 
   interface Props {
@@ -9,6 +9,12 @@
   }
 
   const { space, onChange }: Props = $props();
+
+  // One choice, so removing from the space's albums and trashing are never on together (design §2.3).
+  const actionOptions: SelectOption<SpaceCreatorPhotoAction>[] = $derived([
+    { label: $t('spaces_creator_photo_action_remove'), value: SpaceCreatorPhotoAction.RemoveFromAlbum },
+    { label: $t('spaces_creator_photo_action_trash'), value: SpaceCreatorPhotoAction.Trash },
+  ]);
 </script>
 
 <!-- Owner only. Absent fields (older server) hide the block: the caller checks contributionsOwnedBySpace !== undefined. -->
@@ -35,14 +41,23 @@
         onCheckedChange={(checked) => void onChange({ contributorsCanTrashOwnUploads: checked })}
       />
     </Field>
-    {#if space.contributorsCanTrashOwnUploads && space.contributorsCanTrashSpaceAssets !== undefined}
-      <Field
-        label={$t('spaces_contributors_can_trash_space_assets')}
-        description={$t('spaces_contributors_can_trash_space_assets_description')}
-      >
-        <Switch
-          checked={space.contributorsCanTrashSpaceAssets}
-          onCheckedChange={(checked) => void onChange({ contributorsCanTrashSpaceAssets: checked })}
+  {/if}
+  {#if space.contributionsOwnedBySpace && space.creatorPhotoAction !== undefined}
+    <Field label={$t('spaces_creator_photo_action')} description={$t('spaces_creator_photo_action_description')}>
+      <Switch
+        checked={space.creatorPhotoAction !== SpaceCreatorPhotoAction.None}
+        onCheckedChange={(checked) =>
+          void onChange({
+            creatorPhotoAction: checked ? SpaceCreatorPhotoAction.RemoveFromAlbum : SpaceCreatorPhotoAction.None,
+          })}
+      />
+    </Field>
+    {#if space.creatorPhotoAction !== SpaceCreatorPhotoAction.None}
+      <Field class="w-64">
+        <Select
+          value={space.creatorPhotoAction}
+          options={actionOptions}
+          onChange={(action) => void onChange({ creatorPhotoAction: action })}
         />
       </Field>
     {/if}

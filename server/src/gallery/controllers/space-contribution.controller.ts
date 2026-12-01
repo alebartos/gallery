@@ -122,7 +122,7 @@ export class GallerySpaceContributionController {
   @Endpoint({
     summary: 'Which of these photos you may move to the trash',
     description:
-      "Returns the ids among the given ones that the caller may move to the trash now: their own uploads into the space, or with contributorsCanTrashSpaceAssets any of the custodian's own photos in it. Same access as the trash route; empty when the space does not let members trash their uploads.",
+      "Returns the ids among the given ones that the caller may move to the trash now: their own uploads into the space, or with creatorPhotoAction 'trash' any of the custodian's own photos shown in it. Same access as the trash route; empty when the space does not let members trash their uploads.",
     history: new HistoryBuilder().added('v1').beta('v1'),
   })
   getTrashableUploads(
@@ -139,10 +139,40 @@ export class GallerySpaceContributionController {
   @Endpoint({
     summary: 'Move your uploads into a space to the trash',
     description:
-      "Moves photos of the space to the custodian's trash. Needs the space settings contributionsOwnedBySpace and contributorsCanTrashOwnUploads. Without contributorsCanTrashSpaceAssets only the caller's own uploads that are in no album or other space qualify; with it any of the custodian's own photos in the space does, while the custodian is an owner (409 otherwise). Responds 400, trashing nothing, when any photo does not qualify.",
+      "Moves photos of the space to the custodian's trash. Needs the space setting contributionsOwnedBySpace, and contributorsCanTrashOwnUploads or creatorPhotoAction 'trash'. With 'trash' any of the custodian's own photos shown in the space qualifies, directly or through a linked album, while the custodian is an owner (409 otherwise); without it only the caller's own uploads that are in no album or other space do. Responds 400, trashing nothing, when any photo does not qualify.",
     history: new HistoryBuilder().added('v1').beta('v1'),
   })
   trashOwnUploads(@Auth() auth: AuthDto, @Param() { id }: UUIDParamDto, @Body() dto: BulkIdsDto): Promise<void> {
     return this.service.trashOwnUploads(auth, id, dto);
+  }
+
+  @Post('space-contributions/:id/removable')
+  @Authenticated({ permission: Permission.AlbumAssetDelete })
+  @HttpCode(HttpStatus.OK)
+  @Endpoint({
+    summary: "Which of these photos you may remove from the space's albums",
+    description:
+      "Returns the ids among the given ones that are the custodian's own photos in albums of theirs linked to the space, when the space's creatorPhotoAction is 'removeFromAlbum'; empty otherwise. 409 when the creator is no longer an owner.",
+    history: new HistoryBuilder().added('v1').beta('v1'),
+  })
+  getRemovableFromSpaceAlbums(
+    @Auth() auth: AuthDto,
+    @Param() { id }: UUIDParamDto,
+    @Body() dto: BulkIdsDto,
+  ): Promise<BulkIdsDto> {
+    return this.service.getRemovable(auth, id, dto);
+  }
+
+  @Post('space-contributions/:id/remove-from-albums')
+  @Authenticated({ permission: Permission.AlbumAssetDelete })
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Endpoint({
+    summary: "Remove photos from the space's albums",
+    description:
+      "Takes the custodian's own photos out of every album of theirs linked to the space, so they leave the space and stay in the custodian's library. Needs creatorPhotoAction 'removeFromAlbum' (403 otherwise) and a custodian (409). Responds 400, removing nothing, when any photo does not qualify.",
+    history: new HistoryBuilder().added('v1').beta('v1'),
+  })
+  removeFromSpaceAlbums(@Auth() auth: AuthDto, @Param() { id }: UUIDParamDto, @Body() dto: BulkIdsDto): Promise<void> {
+    return this.service.removeFromAlbums(auth, id, dto);
   }
 }

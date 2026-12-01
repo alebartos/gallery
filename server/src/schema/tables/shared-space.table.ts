@@ -10,6 +10,7 @@ import {
   type Generated,
 } from '@immich/sql-tools';
 import { CreateIdColumn, UpdateIdColumn, UpdatedAtTrigger } from 'src/decorators.js';
+import { SpaceCreatorPhotoAction } from 'src/enum.js';
 import {
   shared_space_delete_album_audit,
   shared_space_delete_audit,
@@ -91,8 +92,8 @@ export class SharedSpaceTable {
   @Column({ type: 'boolean', default: false })
   contributorsCanTrashOwnUploads!: Generated<boolean>;
 
-  @Column({ type: 'boolean', default: false })
-  contributorsCanTrashSpaceAssets!: Generated<boolean>;
+  @Column({ type: 'character varying', default: SpaceCreatorPhotoAction.None })
+  creatorPhotoAction!: Generated<SpaceCreatorPhotoAction>;
 
   @Column({ type: 'timestamp with time zone', nullable: true })
   lastActivityAt!: Timestamp | null;
