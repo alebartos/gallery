@@ -1,7 +1,13 @@
 import { eventManager } from '#lib/managers/event-manager.svelte.ts';
 import { openFileUploadDialog } from '#lib/utils/file-uploader.ts';
 import { handleError } from '#lib/utils/handle-error.ts';
-import { SharedSpaceRole, trashOwnUploads, type SharedSpaceResponseDto } from '@immich/sdk';
+import {
+  SharedSpaceRole,
+  SpaceCreatorPhotoAction,
+  removeFromSpaceAlbums,
+  trashOwnUploads,
+  type SharedSpaceResponseDto,
+} from '@immich/sdk';
 import { modalManager, toastManager } from '@immich/ui';
 import { t } from 'svelte-i18n';
 import { get } from 'svelte/store';
@@ -14,7 +20,11 @@ export const canUploadToSpace = (space: SharedSpaceResponseDto, role: string | u
   !!space.contributionsOwnedBySpace && isEditorOrOwner(role);
 
 export const canTrashOwnUploads = (space: SharedSpaceResponseDto, role: string | undefined) =>
-  canUploadToSpace(space, role) && !!space.contributorsCanTrashOwnUploads;
+  canUploadToSpace(space, role) &&
+  (!!space.contributorsCanTrashOwnUploads || space.creatorPhotoAction === SpaceCreatorPhotoAction.Trash);
+
+export const canRemoveFromSpaceAlbums = (space: SharedSpaceResponseDto, role: string | undefined) =>
+  canUploadToSpace(space, role) && space.creatorPhotoAction === SpaceCreatorPhotoAction.RemoveFromAlbum;
 
 const hintKey = (spaceId: string) => `gallery-space-upload-hint-${spaceId}`;
 
@@ -58,6 +68,26 @@ export const trashOwnSpaceUploads = async (spaceId: string, ids: string[]): Prom
   } catch (error) {
     // The server explains a refusal (not your upload, or also in an album or another space).
     handleError(error, $t('errors.unable_to_trash_asset'));
+    return [];
+  }
+};
+
+/** Asks, then takes the creator's photos out of the space's albums; they stay in the creator's library. */
+export const removeSpaceAlbumPhotos = async (spaceId: string, ids: string[]): Promise<string[]> => {
+  const $t = get(t);
+  const confirmed = await modalManager.showDialog({
+    title: $t('spaces_remove_from_space_albums'),
+    prompt: $t('spaces_remove_from_space_albums_confirmation', { values: { count: ids.length } }),
+  });
+  if (!confirmed) {
+    return [];
+  }
+  try {
+    await removeFromSpaceAlbums({ id: spaceId, bulkIdsDto: { ids } });
+    toastManager.success($t('spaces_removed_from_space_albums_count', { values: { count: ids.length } }));
+    return ids;
+  } catch (error) {
+    handleError(error, $t('errors.error_removing_assets_from_album'));
     return [];
   }
 };

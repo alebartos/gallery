@@ -3715,18 +3715,54 @@ where
     )
   )
 
--- SharedSpaceRepository.getTrashableSpaceAssets
+-- SharedSpaceRepository.getSpaceCreatorAssets
 select
-  "shared_space_asset"."assetId"
+  "asset"."id"
 from
-  "shared_space_asset"
-  inner join "asset" on "asset"."id" = "shared_space_asset"."assetId"
+  "asset"
 where
-  "shared_space_asset"."spaceId" = $1
-  and "shared_space_asset"."assetId" in ($2)
-  and "asset"."ownerId" = $3
+  "asset"."id" in ($1)
+  and "asset"."ownerId" = $2
   and "asset"."deletedAt" is null
-  and "asset"."visibility" in ($4, $5)
+  and "asset"."visibility" in ($3, $4)
+  and (
+    exists (
+      select
+      from
+        "shared_space_asset"
+      where
+        "shared_space_asset"."assetId" = "asset"."id"
+        and "shared_space_asset"."spaceId" = $5
+    )
+    or exists (
+      select
+      from
+        "album_asset"
+        inner join "shared_space_album" on "shared_space_album"."albumId" = "album_asset"."albumId"
+      where
+        "album_asset"."assetId" = "asset"."id"
+        and "shared_space_album"."spaceId" = $6
+    )
+  )
+
+-- SharedSpaceRepository.getSpaceAlbumAssets
+select
+  "album_asset"."albumId",
+  "album_asset"."assetId"
+from
+  "album_asset"
+  inner join "shared_space_album" on "shared_space_album"."albumId" = "album_asset"."albumId"
+  inner join "album" on "album"."id" = "album_asset"."albumId"
+  inner join "album_user" on "album_user"."albumId" = "album_asset"."albumId"
+  and "album_user"."role" = $1
+  and "album_user"."userId" = $2
+  inner join "asset" on "asset"."id" = "album_asset"."assetId"
+where
+  "shared_space_album"."spaceId" = $3
+  and "album"."deletedAt" is null
+  and "album_asset"."assetId" in ($4)
+  and "asset"."deletedAt" is null
+  and "asset"."visibility" in ($5, $6)
 
 -- SharedSpaceRepository.getSpaceDuplicatesByChecksums
 select
