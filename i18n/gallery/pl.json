@@ -1561,6 +1561,7 @@
   "spaces_unlink_library": "Odłącz bibliotekę",
   "spaces_unlink_library_confirmation": "Usunąć „{name}” z tego Space? Zasoby z tej biblioteki nie będą już widoczne w tym Space.",
   "spaces_unpin": "Odepnij",
+  "spaces_upload_owner_hint": "Zdjęcia przesłane tutaj należą do {name}, twórcy tego Space, i zajmują jego miejsce. Nie znajdziesz ich we własnej bibliotece.",
   "spaces_upload_to_space": "Prześlij do Space",
   "spaces_was_removed": "Usunięto ze Space",
   "spatial_scene": "Scena przestrzenna",

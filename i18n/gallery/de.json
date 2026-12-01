@@ -1560,6 +1560,7 @@
   "spaces_unlink_library": "Bibliothek trennen",
   "spaces_unlink_library_confirmation": "\"{name}\" aus diesem Space entfernen? Medien aus dieser Bibliothek werden nicht mehr im Space angezeigt.",
   "spaces_unpin": "Lösen",
+  "spaces_upload_owner_hint": "Fotos, die du hier hochlädst, gehören {name}, dem Ersteller dieses Space, und belegen dessen Speicher. In deiner eigenen Bibliothek findest du sie nicht.",
   "spaces_upload_to_space": "In Space hochladen",
   "spaces_was_removed": "Wurde aus dem Space entfernt",
   "spatial_scene": "Räumliche Szene",

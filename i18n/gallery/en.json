@@ -1560,6 +1560,7 @@
   "spaces_unlink_library": "Unlink library",
   "spaces_unlink_library_confirmation": "Remove \"{name}\" from this space? Assets from this library will no longer appear in the space.",
   "spaces_unpin": "Unpin",
+  "spaces_upload_owner_hint": "Photos you upload here belong to {name}, the creator of this space, and use their storage. You will not find them in your own library.",
   "spaces_upload_to_space": "Upload to space",
   "spaces_was_removed": "Was removed from the space",
   "spatial_scene": "Spatial Scene",

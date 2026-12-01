@@ -1558,6 +1558,7 @@
   "spaces_unlink_library": "Desvincular biblioteca",
   "spaces_unlink_library_confirmation": "¿Quitar \"{name}\" de este Space? Los recursos de esta biblioteca dejarán de aparecer en el Space.",
   "spaces_unpin": "Dejar de fijar",
+  "spaces_upload_owner_hint": "Las fotos que subas aquí pertenecen a {name}, el creador de este Space, y usan su almacenamiento. No las encontrarás en tu propia biblioteca.",
   "spaces_upload_to_space": "Subir al Space",
   "spaces_was_removed": "Fue eliminado del Space",
   "spatial_scene": "Escena espacial",

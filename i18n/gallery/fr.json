@@ -1559,6 +1559,7 @@
   "spaces_unlink_library": "Dissocier la bibliothèque",
   "spaces_unlink_library_confirmation": "Retirer « {name} » de cet espace ? Les éléments de cette bibliothèque n'apparaîtront plus dans l'espace.",
   "spaces_unpin": "Désépingler",
+  "spaces_upload_owner_hint": "Les photos que vous envoyez ici appartiennent à {name}, le créateur de cet espace, et utilisent son stockage. Vous ne les trouverez pas dans votre propre bibliothèque.",
   "spaces_upload_to_space": "Envoyer dans l'espace",
   "spaces_was_removed": "A été retiré de l'espace",
   "spatial_scene": "Scène spatiale",

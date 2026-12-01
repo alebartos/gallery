@@ -7245,6 +7245,22 @@ export function trashOwnUploads({ id, bulkIdsDto }: {
     })));
 }
 /**
+ * Which of these photos you may move to the trash
+ */
+export function getTrashableUploads({ id, bulkIdsDto }: {
+    id: string;
+    bulkIdsDto: BulkIdsDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: BulkIdsDto;
+    }>(`/assets/space-contributions/${encodeURIComponent(id)}/trashable`, oazapfts.json({
+        ...opts,
+        method: "POST",
+        body: bulkIdsDto
+    })));
+}
+/**
  * Resolve which of the caller's spaces show the given assets
  */
 export function getAssetSpaces({ assetSpacesDto }: {

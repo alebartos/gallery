@@ -1575,6 +1575,7 @@
   "spaces_unlink_library": "取消关联资源库",
   "spaces_unlink_library_confirmation": "要将“{name}”从此 Space 中移除吗？该资源库中的资源将不再显示在此 Space 中。",
   "spaces_unpin": "取消置顶",
+  "spaces_upload_owner_hint": "您在此上传的照片归此 Space 的创建者 {name} 所有，并占用其存储空间。您不会在自己的图库中看到它们。",
   "spaces_upload_to_space": "上传到 Space",
   "spaces_was_removed": "已从此 Space 中移除",
   "spatial_scene": "空间场景",
