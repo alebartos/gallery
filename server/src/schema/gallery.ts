@@ -42,6 +42,7 @@ import { SharedSpaceAlbumTable } from 'src/schema/tables/shared-space-album.tabl
 import { SharedSpaceAssetAuditTable } from 'src/schema/tables/shared-space-asset-audit.table.js';
 import { SharedSpaceAssetTable } from 'src/schema/tables/shared-space-asset.table.js';
 import { SharedSpaceAuditTable } from 'src/schema/tables/shared-space-audit.table.js';
+import { SharedSpaceContributionTable } from 'src/schema/tables/shared-space-contribution.table.js';
 import { SharedSpaceFaceMatchBackfillTargetTable } from 'src/schema/tables/shared-space-face-match-backfill-target.table.js';
 import { SharedSpaceLibraryAssetAuditTable } from 'src/schema/tables/shared-space-library-asset-audit.table.js';
 import { SharedSpaceLibraryAuditTable } from 'src/schema/tables/shared-space-library-audit.table.js';
@@ -95,6 +96,7 @@ export const galleryTables = [
   SharedSpaceMemberAuditTable,
   SharedSpaceAssetTable,
   SharedSpaceAssetAuditTable,
+  SharedSpaceContributionTable,
   SharedSpaceFaceMatchBackfillTargetTable,
   SharedSpaceAlbumTable,
   SharedSpaceAlbumAuditTable,
@@ -155,6 +157,7 @@ export interface GalleryDB {
   shared_space_member_audit: SharedSpaceMemberAuditTable;
   shared_space_asset: SharedSpaceAssetTable;
   shared_space_asset_audit: SharedSpaceAssetAuditTable;
+  shared_space_contribution: SharedSpaceContributionTable;
   shared_space_face_match_backfill_target: SharedSpaceFaceMatchBackfillTargetTable;
   shared_space_album: SharedSpaceAlbumTable;
   shared_space_album_audit: SharedSpaceAlbumAuditTable;

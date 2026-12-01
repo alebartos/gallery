@@ -5066,4 +5066,111 @@ export class SharedSpaceRepository {
 
     return rows.map((row) => row.id);
   }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Space contributors (specs/2026-12-01-space-contributors-design.md)
+  // ---------------------------------------------------------------------------------------------------------------
+
+  /**
+  Records a member's upload into the space, in one transaction: the uploader row always, and the space link when the
+  asset is space-visible. A live photo's hidden motion part gets the uploader row only, so its still can name it.
+  */
+  async addContribution(values: { spaceId: string; assetId: string; uploadedById: string; link: boolean }) {
+    await this.db.transaction().execute(async (tx) => {
+      if (values.link) {
+        await tx
+          .insertInto('shared_space_asset')
+          .values({ spaceId: values.spaceId, assetId: values.assetId, addedById: values.uploadedById })
+          .onConflict((oc) => oc.doNothing())
+          .execute();
+      }
+      await tx
+        .insertInto('shared_space_contribution')
+        .values({ spaceId: values.spaceId, assetId: values.assetId, uploadedById: values.uploadedById })
+        .onConflict((oc) => oc.doNothing())
+        .execute();
+    });
+  }
+
+  @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID, DummyValue.UUID] })
+  async isContribution(spaceId: string, assetId: string, uploadedById: string): Promise<boolean> {
+    const row = await this.db
+      .selectFrom('shared_space_contribution')
+      .select('assetId')
+      .where('spaceId', '=', spaceId)
+      .where('assetId', '=', assetId)
+      .where('uploadedById', '=', uploadedById)
+      .executeTakeFirst();
+    return !!row;
+  }
+
+  /**
+  The ids among `assetIds` that `uploadedById` may move to the trash: their own upload into this space, still owned by
+  the custodian, not trashed, still linked to the space, and in no album and no other space. The last rule keeps an
+  uploader from pulling a photo out of places the custodian put it since.
+  */
+  @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID, DummyValue.UUID, [DummyValue.UUID]] })
+  async getTrashableContributions(
+    spaceId: string,
+    uploadedById: string,
+    custodianId: string,
+    assetIds: string[],
+  ): Promise<string[]> {
+    if (assetIds.length === 0) {
+      return [];
+    }
+    const rows = await this.db
+      .selectFrom('shared_space_contribution')
+      .innerJoin('asset', 'asset.id', 'shared_space_contribution.assetId')
+      .innerJoin('shared_space_asset', (join) =>
+        join
+          .onRef('shared_space_asset.assetId', '=', 'shared_space_contribution.assetId')
+          .onRef('shared_space_asset.spaceId', '=', 'shared_space_contribution.spaceId'),
+      )
+      .select('shared_space_contribution.assetId')
+      .where('shared_space_contribution.spaceId', '=', spaceId)
+      .where('shared_space_contribution.uploadedById', '=', uploadedById)
+      .where('shared_space_contribution.assetId', 'in', assetIds)
+      .where('asset.ownerId', '=', custodianId)
+      .where('asset.deletedAt', 'is', null)
+      .where((eb) =>
+        eb.not(
+          eb.or([
+            eb.exists(
+              eb.selectFrom('album_asset').whereRef('album_asset.assetId', '=', 'shared_space_contribution.assetId'),
+            ),
+            eb.exists(
+              eb
+                .selectFrom('album_space_asset')
+                .whereRef('album_space_asset.assetId', '=', 'shared_space_contribution.assetId'),
+            ),
+            eb.exists(
+              eb
+                .selectFrom('shared_space_asset as other')
+                .whereRef('other.assetId', '=', 'shared_space_contribution.assetId')
+                .whereRef('other.spaceId', '<>', 'shared_space_contribution.spaceId'),
+            ),
+          ]),
+        ),
+      )
+      .execute();
+    return rows.map((row) => row.assetId);
+  }
+
+  /** The custodian's photos in this space whose checksum is one of `checksums`: the only duplicates a contributor may learn of. */
+  @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID, [DummyValue.BUFFER]] })
+  getSpaceDuplicatesByChecksums(spaceId: string, ownerId: string, checksums: Buffer[]) {
+    if (checksums.length === 0) {
+      return Promise.resolve([]);
+    }
+    return this.db
+      .selectFrom('asset')
+      .innerJoin('shared_space_asset', 'shared_space_asset.assetId', 'asset.id')
+      .select(['asset.id', 'asset.checksum'])
+      .where('shared_space_asset.spaceId', '=', spaceId)
+      .where('asset.ownerId', '=', ownerId)
+      .where('asset.checksum', 'in', checksums)
+      .where('asset.deletedAt', 'is', null)
+      .execute();
+  }
 }

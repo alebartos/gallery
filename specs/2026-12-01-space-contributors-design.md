@@ -6,8 +6,8 @@
   (club photographer use case)
 - **Date:** 2026-12-01
 - **Scope:** server (`server/`) + web (`web/`). Mobile is a follow-up (see §3.3).
-- **Status:** draft. It goes to review after the maintainers answer the open questions in §11. No
-  code before that.
+- **Status:** draft. A server-side prototype of slice (a) lives on the author's fork branch
+  `feat/space-contributors`, to validate the design; it changes as §11 is answered.
 - **Authoring note:** drafted with AI assistance (Claude), per CONTRIBUTING's spec-first policy.
 
 ---
@@ -42,36 +42,40 @@ Two new per-Space settings and one per-user setting. All are off by default (CLA
   true, members with role ≥ Editor may upload **into** the Space. The new asset's `ownerId` is the
   Space's **custodian** (§2.1).
 - `shared_space.contributorsCanTrashOwnUploads` (boolean, default false, **Owner-only** to change;
-  meaningful only when the first setting is true). When true, a member may move to trash an asset
-  they uploaded into this Space through the route above.
+  meaningful only when the first setting is true). When true, a member with role ≥ Editor may move
+  to trash an asset they uploaded into this Space through §4.1.
 - `user_space_only.userId` (fork table, admin-only to set). The account has no personal library (§6).
 
 ### 2.1 Custodian
 
-A Space can have several Owners, and an asset has exactly one `ownerId`. The custodian is
-`shared_space.custodianId`, which defaults to `createdById` and can be changed by an Owner to another
-Owner member. If the custodian stops being an Owner member of the Space, contribution uploads are
-refused with 409 until an Owner picks a new custodian. They never fall back silently to someone
-else. Assets already contributed keep their owner.
+An asset has exactly one `ownerId`, and a Space can have several Owners. The custodian is the
+Space's creator (`createdById`) **while they are an Owner member of it**. If the creator is demoted
+or leaves, contribution uploads are refused with 409. They never fall back to another Owner. Assets
+already contributed keep their owner. `createdById` cascades on user delete, so a Space never
+outlives its creator's account.
+
+A custodian picker (any Owner) is left out of the first slice: it is open question §11.2, and it
+adds a column, a UI and a second fallback rule. It can be added later without a data migration.
 
 ### 2.2 Truth table
 
-Every row is enforced on the server. "Own upload" means a row in `shared_space_contribution` with
-`(spaceId, assetId, uploadedById = actor)`.
+Every row is enforced on the server, through the fork routes of §4. "Own upload" means a row in
+`shared_space_contribution` with `(spaceId, assetId, uploadedById = actor)`. Upstream's owner rights
+(trash, restore, permanent delete through `/assets`) are unchanged and not part of this table: the
+custodian keeps them on every contributed asset.
 
-| #   | Operation                                     | Owner (custodian) | Owner (not custodian) | Editor | Viewer | Non-member | Admin, non-member |
-| --- | --------------------------------------------- | ----------------- | --------------------- | ------ | ------ | ---------- | ----------------- |
-| 1   | Upload into Space (`contributionsOwnedBySpace` off) | 403          | 403                   | 403    | 403    | 403        | 403               |
-| 2   | Upload into Space (on)                        | 201               | 201                   | 201    | 403    | 403        | 403               |
-| 3   | Trash own upload (`…CanTrashOwnUploads` off)  | owner path        | 403                   | 403    | 403    | 403        | 403               |
-| 4   | Trash own upload (on)                         | owner path        | 200                   | 200    | 403¹   | 403        | 403               |
-| 5   | Trash someone else's upload (on)              | owner path        | 403                   | 403    | 403    | 403        | 403               |
-| 6   | Trash a Space asset not uploaded via §4.1     | owner path        | 403                   | 403    | 403    | 403        | 403               |
-| 7   | Permanently delete / empty trash on it         | owner path        | 403                   | 403    | 403    | 403        | 403               |
-| 8   | Restore from trash                            | owner path        | 403                   | 403    | 403    | 403        | 403               |
-| 9   | Change either setting or custodian            | 200               | 200                   | 403    | 403    | 403        | 403               |
-
-"Owner path" means upstream's owner rights, unchanged.
+| #   | Operation (fork route)                                   | Owner (creator) | Owner (not creator) | Editor | Viewer | Non-member | Admin, non-member |
+| --- | -------------------------------------------------------- | --------------- | ------------------- | ------ | ------ | ---------- | ----------------- |
+| 1   | Upload or check (`contributionsOwnedBySpace` off)        | 403             | 403                 | 403    | 403    | 403        | 403               |
+| 2   | Upload or check (on)                                      | 201             | 201                 | 201    | 403    | 403        | 403               |
+| 2b  | Upload or check (on, creator no longer an Owner)          | n/a             | 409                 | 409    | 403    | 403        | 403               |
+| 3   | Trash own upload (`…CanTrashOwnUploads` off)              | 403             | 403                 | 403    | 403    | 403        | 403               |
+| 4   | Trash own upload (both on)                                | 204             | 204                 | 204    | 403¹   | 403        | 403               |
+| 5   | Trash someone else's upload (both on)                     | 400             | 400                 | 400    | 403    | 403        | 403               |
+| 6   | Trash a Space asset not uploaded via §4.1 (both on)       | 400             | 400                 | 400    | 403    | 403        | 403               |
+| 7   | Trash own upload that is also in an album or other Space  | 400             | 400                 | 400    | 403    | 403        | 403               |
+| 8   | Change either setting                                     | 200             | 200                 | 403    | 403    | 403        | 403               |
+| 9   | Any route through a shared link                           | 403             | 403                 | 403    | 403    | 403        | 403               |
 
 ¹ A member who uploaded as Editor and was later demoted to Viewer loses the grant. The grant is
 evaluated at request time against the current role, never at upload time.
@@ -80,19 +84,26 @@ A member who leaves the Space or is removed loses every grant. Their uploads sta
 and the `shared_space_contribution` rows are kept for attribution with `uploadedById` set to NULL on
 user delete.
 
+Row 7 keeps a contributor from pulling a photo out of places the custodian has put it since the
+upload. A trash request is all or nothing: one failing id refuses the whole request with no write.
+
 ## 3. Scope
 
 ### 3.1 In scope
 
-- Fork route `POST /shared-spaces/{id}/assets/upload` (multipart, same body as `POST /assets`).
-- Fork route `POST /shared-spaces/{id}/assets/trash` (`{ assetIds }`). This is a narrow grant, not a
-  widening of `Permission.AssetDelete`.
-- The two Space settings and the custodian in the Space settings UI. They are shown to Owners only.
+- Fork routes, all under `/assets` so upstream's `FileUploadInterceptor` serves them unchanged
+  (it picks its multer handler from the controller's route):
+  - `POST /assets/space-contributions/{id}` (multipart, same body as `POST /assets`);
+  - `POST /assets/space-contributions/{id}/check` (same body as `POST /assets/bulk-upload-check`);
+  - `POST /assets/space-contributions/{id}/trash` (`{ ids }`). This is a narrow grant, not a
+    widening of `Permission.AssetDelete`.
+- The two Space settings in the Space settings UI. They are shown to Owners only.
 - The "Space-only account" toggle in the admin user edit modal.
 - Web: an "Upload to this Space" action in the Space page, and "Move to trash" on a selection inside
   a Space where every asset selected is an own upload (mixed selections follow #1312's eventual
   answer; until then the action is hidden).
-- Activity log entries: `AssetContribute` and `AssetContributionTrash`.
+- Activity log: the existing `asset_add` (upload) and `asset_remove` with `trashed: true` (trash)
+  entries, so current clients render them without a new type.
 
 ### 3.2 Withheld, and why
 
@@ -103,6 +114,7 @@ user delete.
   change.
 - **Changing ownership of existing assets.** No ownership transfer. Only new uploads through §4.1 are
   owned by the custodian.
+- **A custodian other than the creator** (§2.1).
 
 ### 3.3 Non-goals
 
@@ -112,61 +124,74 @@ user delete.
 
 ## 4. Architecture — server
 
+All of it is fork code: `GallerySpaceContributionController` and `SpaceContributionUploadGuard`
+(`server/src/gallery/controllers/space-contribution.controller.ts`), `GallerySpaceContributionService`
+(`server/src/gallery/services/`), four queries on `SharedSpaceRepository` and the two settings in
+`SharedSpaceService.update`. No upstream file changes.
+
 ### 4.1 Contribution upload
 
-`GallerySpaceContributionController` (`server/src/gallery/controllers/`) mounts
-`POST /shared-spaces/:id/assets/upload` with the same file interceptor as `AssetMediaController`.
-
-1. **Before multer writes the file**, a guard resolves `(space, member, custodian)`. It refuses with
-   403 unless `contributionsOwnedBySpace` is on and the actor's role is ≥ Editor. It then attaches an
-   **acting `AuthDto`** for the custodian to the request. This is the same shape a shared-link upload
-   uses (`auth.user` = the link creator). `getUploadFolder`, `getUploadFilename`, `requireQuota` and
-   the storage template therefore all use the custodian: files land in the custodian's upload folder
-   and count against the custodian's quota.
-2. `AssetMediaService.uploadAsset(actingAuth, dto, file, sidecar)` is called unchanged.
-3. On `CREATED`, in one transaction: insert into `shared_space_asset (spaceId, assetId,
-   addedById = actor)` and `shared_space_contribution (spaceId, assetId, uploadedById = actor)`, then
-   log `AssetContribute`.
-4. **Duplicate oracle (security).** Upstream returns `{ status: DUPLICATE, id }` when the checksum
-   matches any asset of `auth.user`. Under the custodian's identity that would reveal the id of a
-   custodian asset the actor cannot read. The fork route therefore:
-   - if the duplicate is already in this Space: returns `{ status: DUPLICATE, id }` (the actor can
-     read it);
-   - otherwise: returns `{ status: DUPLICATE }` **without** `id`, does **not** link the custodian's
-     existing asset into the Space, and deletes the uploaded temp file.
-   The same applies to `POST /shared-spaces/:id/assets/bulk-upload-check`, which the web uploader
-   calls first. Response shape: the `id` field is optional, so an older client reads it as absent.
-5. **Live photos.** `livePhotoVideoId` must reference an asset that is both owned by the custodian
-   and uploaded by the actor into this Space. Otherwise 400, mirroring the shared-link branch of
-   `uploadAsset`.
-6. `AssetMediaService` gets **no** new logic. The fork controller owns steps 1 and 3–5, and the
-   upstream file diff is zero (rule 5).
+1. `@Authenticated({ permission: Permission.AssetUpload })`, without `sharedLink`: an API key needs
+   the same permission as for an ordinary upload.
+2. **Before multer writes the file**, `SpaceContributionUploadGuard` (a route guard, so it runs after
+   the global `AuthGuard` and before every interceptor) checks rows 1, 2, 2b and 9 of §2.2. It then
+   swaps `request.user` for an **acting `AuthDto`** of the custodian and keeps the caller in
+   `request.spaceContributor`. The acting identity carries the custodian's id, name, email and quota,
+   `isAdmin: false`, and no session, API key or shared link. `getUploadFolder`, `getUploadFilename`,
+   `canUploadFile`, `requireQuota` and the storage template therefore all use the custodian: files
+   land in the custodian's upload folder and count against the custodian's quota. A refused request
+   never reaches multer, so no file is written.
+3. Upstream's `AssetUploadInterceptor` (the `x-immich-checksum` early-duplicate shortcut) is **not**
+   mounted: under the acting identity it would return the id of any custodian asset.
+4. The service validates the body, and on failure deletes the uploaded files the way upstream does:
+   - `visibility` must be `timeline` or `hidden` (the motion part of a live photo). Archive and
+     Locked are the custodian's own choices;
+   - `livePhotoVideoId` must be a `shared_space_contribution` row of this actor in this Space, not
+     merely an asset the custodian owns;
+   - `isFavorite` is forced to false: it would write the custodian's favorite.
+5. `AssetMediaService.uploadAsset(actingAuth, dto, file, sidecar)` runs unchanged. The service
+   extends `AssetMediaService` (which registers no job or event handler) to call it.
+6. On `CREATED`, one transaction inserts `shared_space_contribution (spaceId, assetId, uploadedById =
+   actor)` and, for a timeline asset, `shared_space_asset (spaceId, assetId, addedById = actor)`. A
+   hidden motion part gets only the contribution row. Then `lastActivityAt`, the `asset_add` activity
+   entry and the face-match job, as `SharedSpaceService.addAssets` does.
+7. **Duplicates (security).** Upstream returns `{ status: DUPLICATE, id }` when the checksum matches
+   any asset of `auth.user`, which here is the custodian. The fork route returns the `id` only when
+   that asset is already in this Space. Otherwise it returns `{ status: DUPLICATE }` without `id`
+   (`SpaceContributionUploadResponseDto`, where `id` is optional) and links nothing.
+   `.../check` reports a duplicate only for assets already in this Space; anything else is `accept`.
+   **Residual leak:** a contributor who holds a file can still learn that the custodian has the same
+   file outside the Space, because the upload answers "duplicate" without an id. Hiding that would
+   mean storing a second copy, which the `(ownerId, checksum)` unique index forbids. It needs the
+   file itself, not only a guessed id. See §11.4.
 
 ### 4.2 Trash own uploads
 
-`POST /shared-spaces/:id/assets/trash` in the same controller.
+`POST /assets/space-contributions/:id/trash`, `@Authenticated({ permission: Permission.AssetDelete })`.
 
-- Requires that `contributorsCanTrashOwnUploads` is on, that the role is ≥ Editor (current role),
-  and that every id has a `shared_space_contribution` row with `uploadedById = actor` and is still
-  in `shared_space_asset` for this Space. Any id failing → 400 for the whole request, with no
-  partial write.
-- Calls the trash path upstream uses (`AssetService.deleteAll` with `force: false`) **as the
-  custodian**, so the assets land in the custodian's trash and upstream's events, sync and audit run
-  unchanged.
-- Logs `AssetContributionTrash`.
+- Requires both settings on and role ≥ Editor (current role).
+- Every id must be an own upload (`shared_space_contribution.uploadedById = actor`), still owned by
+  the custodian, not trashed, still in `shared_space_asset` for this Space, and in no album
+  (`album_asset`, `album_space_asset`) and no other Space. Any id failing → 400 for the whole
+  request, with no write.
+- Runs the two steps of `AssetService.deleteAll` with `force: false`, **as the custodian**: the assets
+  land in the custodian's trash, and `AssetTrashAll` carries the custodian as `userId`, so upstream's
+  sync, websocket and audit listeners run unchanged.
+- Logs `asset_remove` with `{ count, trashed: true }`.
 
-### 4.3 Schema (fork tables, `migrations-gallery/`)
+### 4.3 Schema (fork tables, `migrations-gallery/1801500000000-AddSpaceContributions`)
 
-- `shared_space` gains `contributionsOwnedBySpace boolean NOT NULL DEFAULT false`,
-  `contributorsCanTrashOwnUploads boolean NOT NULL DEFAULT false` and `custodianId uuid NULL`
-  (FK → `user.id` ON DELETE SET NULL; NULL means `createdById`). `shared_space` is a fork table, so
-  rule 1 holds. The new FK onto `user.id` is listed in `gallery-upstream-fks.json`.
+- `shared_space` gains `contributionsOwnedBySpace boolean NOT NULL DEFAULT false` and
+  `contributorsCanTrashOwnUploads boolean NOT NULL DEFAULT false`. `shared_space` is a fork table,
+  so rule 1 holds.
 - `shared_space_contribution (spaceId, assetId, uploadedById, createdAt)`, PK `(spaceId, assetId)`.
-  FKs: space CASCADE, asset CASCADE, user SET NULL. Listed in `gallery-upstream-fks.json`.
-- `user_space_only (userId PK, createdAt)`, FK user CASCADE.
-- `down()` moves nothing back, because no upstream data changes. It drops the three objects. The
-  assets stay the custodian's, which is the correct upstream meaning.
-- `scripts/revert-to-immich.sql` drops the two tables and the three columns.
+  FKs: space CASCADE, asset CASCADE, user SET NULL. The two FKs onto upstream keys are listed in
+  `gallery-upstream-fks.json`.
+- `user_space_only (userId PK, createdAt)`, FK user CASCADE (slice b).
+- `down()` moves nothing back, because no upstream data changes. The assets stay the custodian's,
+  which is the correct upstream meaning.
+- `scripts/revert-to-immich.sql` drops `shared_space_contribution`; the columns go with
+  `shared_space`.
 
 ## 5. Architecture — web
 
@@ -176,8 +201,7 @@ user delete.
 - Selection bar in a Space: "Move to trash". It is visible when the setting is on and the server
   marks every selected asset `canTrashAsContributor`, a new optional field on the Space asset
   response, read as absent → hidden.
-- Space settings (Owner only): the two toggles and the custodian picker, with an explanation of
-  ownership.
+- Space settings (Owner only): the two toggles, with an explanation of ownership.
 - Admin → Users → Edit: a "Space-only account" toggle with help text.
 - Strings: `i18n/gallery/en.json` plus the nine maintained locales.
 
@@ -195,8 +219,9 @@ For a user in `user_space_only`:
   owner's choice.
 - Library: their timeline, map, memories, people and search scopes resolve to "Spaces I am a member
   of" only, via the existing viewer-scope hooks with an empty owned set.
-- Quota: forced to 0 while the flag is set, so their own uploads are refused even if a path is
-  missed.
+- Quota is **not** touched: `user.quotaSizeInBytes` is upstream's column (rule 1), and forcing it
+  to 0 would lose the admin's value when the flag is cleared. The `Permission.AssetUpload` narrowing
+  above is the enforcement.
 
 ### 6.2 Web
 
@@ -211,16 +236,19 @@ backup for these users.
 ## 7. Security review checklist
 
 - Every new gate is covered by an enumerating medium matrix (rule 7) over
-  `{Owner-custodian, Owner, Editor, Viewer, non-member, admin non-member}` ×
-  `{setting off, on}` × `{upload, trash own, trash other's, trash non-contribution, permanent delete,
-  restore, change settings}`. It checks the database after each denied call (no asset row, no file,
+  `{Owner-creator, Owner, Editor, Viewer, non-member, admin non-member}` ×
+  `{both off, upload on, both on}` × `{creator Owner, creator demoted}` × `{upload, check, trash own,
+  trash other's, trash non-contribution, trash own in album}`, with expectations from §2.2. It checks the database after each denied call (no asset row, no file,
   no contribution row, no trash flag), snapshots the grid, and is mutation-checked once with each
   gate removed.
-- The duplicate oracle (§4.1.4) is tested with a custodian asset outside the Space and asserts there
+- The duplicate rule (§4.1.7) is tested with a custodian asset outside the Space and asserts there
   is no `id`, no link and no temp file left.
 - No escalation through role change: demote Editor → Viewer between upload and trash → 403.
-- No escalation through custodian change: an Owner sets the custodian to themselves, then an Editor
-  uploads → owned by the new custodian; earlier uploads keep their owner.
+- No escalation through the creator's role: creator demoted → uploads 409, nothing written.
+- No escalation through live photos: `livePhotoVideoId` of a custodian asset that is not the actor's
+  own upload → 400, files deleted.
+- An API key without `asset.upload` / `asset.delete` cannot reach the routes (route permission).
+- The `x-immich-checksum` shortcut is not mounted on the upload route (§4.1.3).
 - Shared-link sessions never reach the new routes (`auth.sharedLink` → 403).
 - The acting `AuthDto` is created only inside the guard and never escapes the request. Its session
   has no elevated permission.
@@ -240,8 +268,8 @@ backup for these users.
 
 - Custodian quota full → 413 from upstream's `requireQuota`. The message tells the uploader the
   Space owner's storage is full.
-- Custodian deleted (user delete) → `custodianId` set to NULL → falls back to `createdById` only if
-  that user is still an Owner member. Otherwise uploads are refused (§2.1).
+- Creator demoted or gone from the Space → uploads refused with 409 (§2.1). Creator account deleted →
+  the Space cascades away with it, as today.
 - Space deleted → contributions stay the custodian's assets (the `shared_space_asset` and
   `shared_space_contribution` rows cascade).
 - Upload of a sidecar or XMP → follows upstream's sidecar handling under the custodian.
@@ -263,5 +291,10 @@ backup for these users.
 
 1. Two Space switches on top of Editor, or a dedicated `Contributor` role (§2)? A role is clearer in
    the UI. Switches keep `ROLE_HIERARCHY` untouched.
-2. Is the custodian model (§2.1) acceptable, or should contributions always go to `createdById`?
+2. The first slice makes the creator the custodian (§2.1). Is a custodian picker (any Owner) wanted,
+   or is the creator enough?
 3. Slicing: (a) contribution upload and trash, (b) Space-only accounts, (c) mobile. Three PRs?
+4. Is the residual duplicate signal of §4.1.7 acceptable for an opt-in Owner setting?
+5. Route placement: the routes live under `/assets/space-contributions/{id}` so upstream's
+   `FileUploadInterceptor` serves them without an upstream change. Would you rather have
+   `/shared-spaces/{id}/assets/upload` and one registration line in the interceptor?

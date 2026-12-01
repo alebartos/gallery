@@ -397,7 +397,12 @@ const personFactory = (person?: Partial<Person>): Person => ({
   ...person,
 });
 
-type SharedSpaceRow = SharedSpace & { editorsCanAddMembers: boolean | null; editorsCanChangeRoles: boolean | null };
+type SharedSpaceRow = SharedSpace & {
+  editorsCanAddMembers: boolean | null;
+  editorsCanChangeRoles: boolean | null;
+  contributionsOwnedBySpace: boolean;
+  contributorsCanTrashOwnUploads: boolean;
+};
 
 const sharedSpaceFactory = (data: Partial<SharedSpaceRow> = {}): SharedSpaceRow => ({
   id: newUuid(),
@@ -411,6 +416,8 @@ const sharedSpaceFactory = (data: Partial<SharedSpaceRow> = {}): SharedSpaceRow 
   petsEnabled: true,
   editorsCanAddMembers: null,
   editorsCanChangeRoles: null,
+  contributionsOwnedBySpace: false,
+  contributorsCanTrashOwnUploads: false,
   lastActivityAt: null,
   createdAt: newDate(),
   updatedAt: newDate(),
