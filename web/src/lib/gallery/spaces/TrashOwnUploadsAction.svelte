@@ -13,7 +13,8 @@
 
   let { spaceId, onTrash }: Props = $props();
 
-  // Shown only when the server says every selected photo is the caller's own, trashable upload.
+  // Shown only when the server says every selected photo is trashable: an own upload, or any of the creator's photos
+  // when the space allows it.
   let allTrashable = $state(false);
 
   $effect(() => {
