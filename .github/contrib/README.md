@@ -8,4 +8,5 @@ release. `.github/workflows/contrib-release.yml` checks open-noodle/gallery nigh
 A conflict outside generated and list files, or a failing check, publishes nothing and fails the run (GitHub emails
 the failure). Resolve it by rebasing `contrib/release` by hand, then run the workflow with `force`.
 
-Use the image with upstream's `ghcr.io/open-noodle/gallery-ml:<tag>`.
+It also mirrors upstream's `ghcr.io/open-noodle/gallery-ml:<tag>` as `ghcr.io/alebartos/gallery-ml:contrib`, so a
+Watchtower following `:contrib` on both containers always moves server and ML together.

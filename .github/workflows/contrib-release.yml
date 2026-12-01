@@ -168,6 +168,16 @@ jobs:
           cache-from: type=gha,scope=contrib-server
           cache-to: type=gha,scope=contrib-server,mode=max
 
+      - name: Mirror the matching ML image
+        if: steps.tag.outputs.skip != 'true'
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        # Watchtower follows :contrib on both containers, so the ML moves only together with the server.
+        run: |
+          docker buildx imagetools create \
+            -t "ghcr.io/alebartos/gallery-ml:$TAG" -t ghcr.io/alebartos/gallery-ml:contrib \
+            "ghcr.io/open-noodle/gallery-ml:$TAG"
+
       - name: Publish the release
         if: steps.tag.outputs.skip != 'true'
         working-directory: src
@@ -177,4 +187,4 @@ jobs:
           gh release delete "contrib-$TAG" -R "$GITHUB_REPOSITORY" --yes --cleanup-tag 2>/dev/null || true
           gh release create "contrib-$TAG" -R "$GITHUB_REPOSITORY" --target "$(git rev-parse HEAD)" \
             --title "Gallery $TAG + space contributors" \
-            --notes "Image: \`ghcr.io/alebartos/gallery-server:$TAG-contrib\` (also \`:contrib\`). Use it with \`ghcr.io/open-noodle/gallery-ml:$TAG\`."
+            --notes "Image: \`ghcr.io/alebartos/gallery-server:$TAG-contrib\` (also \`:contrib\`). ML: \`ghcr.io/alebartos/gallery-ml:contrib\` (= open-noodle gallery-ml $TAG)."
