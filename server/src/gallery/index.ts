@@ -19,6 +19,7 @@ import { GalleryTimelineController } from 'src/gallery/controllers/gallery-timel
 import { GalleryRawUploadController } from 'src/gallery/controllers/raw-upload.controller.js';
 import { SpatialSceneAdminController } from 'src/gallery/controllers/spatial-scene-admin.controller.js';
 import { GallerySpaceContributionController } from 'src/gallery/controllers/space-contribution.controller.js';
+import { GallerySpaceOnlyController } from 'src/gallery/controllers/space-only.controller.js';
 import { CleanupRepository } from 'src/gallery/repositories/cleanup.repository.js';
 import { DataSaverVideoRepository } from 'src/gallery/repositories/data-saver-video.repository.js';
 import { FaceSearchRepository } from 'src/gallery/repositories/face-search.repository.js';
@@ -53,6 +54,7 @@ import { PersonCoverService } from 'src/gallery/services/person-cover.service.js
 import { GalleryRawUploadService } from 'src/gallery/services/raw-upload.service.js';
 import { RuleMemoryService } from 'src/gallery/services/rule-memory.service.js';
 import { GallerySpaceContributionService } from 'src/gallery/services/space-contribution.service.js';
+import { GallerySpaceOnlyService } from 'src/gallery/services/space-only.service.js';
 import { SpatialSceneService } from 'src/gallery/services/spatial-scene.service.js';
 import { StorageTemplateS3Service } from 'src/gallery/services/storage-template-s3.service.js';
 import { StorageUsageService } from 'src/gallery/services/storage-usage.service.js';
@@ -101,6 +103,7 @@ export const galleryControllers = [
   GallerySearchController,
   GallerySpacePersonController,
   GallerySpaceContributionController,
+  GallerySpaceOnlyController,
   LibraryManifestController,
   SharedSpaceController,
   StorageMigrationController,
@@ -163,6 +166,7 @@ export const galleryServices = [
   GalleryRawUploadService,
   GallerySearchService,
   GallerySpaceContributionService,
+  GallerySpaceOnlyService,
   GalleryStackService,
   LibraryManifestService,
   PersonCoverService,
