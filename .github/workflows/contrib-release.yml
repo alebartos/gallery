@@ -1,0 +1,180 @@
+name: Contrib release
+
+# alebartos fork only: rebuilds Gallery with the space-contributors feature on every new Gallery release.
+# See .github/contrib/README.md.
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Gallery release tag (default: latest)'
+        required: false
+      force:
+        description: 'Rebuild even if contrib-<tag> exists'
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: contrib-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.repository == 'alebartos/gallery'
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    permissions:
+      contents: write
+      packages: write
+    services:
+      postgres:
+        image: ghcr.io/immich-app/postgres:14-vectorchord0.4.3@sha256:dbf18b3ffea4a81434c65b71e20d27203baf903a0275f4341e4c16dfd901fd67
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_USER: postgres
+          POSTGRES_DB: immich
+        ports:
+          - 5432:5432
+    env:
+      GH_TOKEN: ${{ github.token }}
+      DB_URL: postgres://postgres:postgres@localhost:5432/immich
+    steps:
+      - name: Resolve release tag
+        id: tag
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          tag="${INPUT_TAG:-$(gh api repos/open-noodle/gallery/releases/latest --jq .tag_name)}"
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "bad tag $tag"; exit 1; }
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if [ "$FORCE" != "true" ] && gh release view "contrib-$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "contrib-$tag already published"; echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout scripts
+        if: steps.tag.outputs.skip != 'true'
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          path: ci
+          sparse-checkout: .github/contrib
+          persist-credentials: false
+
+      - name: Checkout contrib/release
+        if: steps.tag.outputs.skip != 'true'
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: contrib/release
+          path: src
+          fetch-depth: 0
+
+      - name: Rebase onto the release
+        if: steps.tag.outputs.skip != 'true'
+        working-directory: src
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch -q https://github.com/open-noodle/gallery.git main:refs/remotes/upstream/main "refs/tags/$TAG:refs/tags/$TAG"
+          bash ../ci/.github/contrib/contrib-rebase.sh HEAD upstream/main "refs/tags/$TAG"
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        if: steps.tag.outputs.skip != 'true'
+        with:
+          node-version-file: src/.nvmrc
+
+      - name: Install and regenerate
+        if: steps.tag.outputs.skip != 'true'
+        working-directory: src
+        run: |
+          corepack enable
+          pnpm install --filter "immich..." --filter "@immich/sdk" --frozen-lockfile
+          pnpm --filter @immich/sdk build
+          pnpm --filter @immich/plugin-sdk build
+          cd server
+          pnpm migrations:sync-order:gallery
+          pnpm exec nest build
+          node dist/bin/gallery-migrations.js run
+          node dist/bin/sync-sql.js
+          node dist/bin/sync-open-api.js
+          cd ..
+          npx --yes oazapfts --optimistic --argumentStyle=object --useEnumType --allSchemas \
+            open-api/immich-openapi-specs.json packages/sdk/src/fetch-client.ts
+          pnpm --filter @immich/sdk build
+
+      - name: Server checks
+        if: steps.tag.outputs.skip != 'true'
+        working-directory: src/server
+        run: |
+          pnpm exec tsc --noEmit
+          pnpm exec vitest run --config test/vitest.config.mjs src/gallery src/schema src/utils src/services/shared-space.service.spec.ts
+          pnpm exec vitest run --config test/vitest.config.medium.mjs \
+            test/medium/specs/schema-drift.spec.ts \
+            test/medium/specs/gallery/space-contribution-role-matrix.spec.ts \
+            test/medium/specs/gallery/space-only-account.medium.spec.ts \
+            test/medium/specs/utils/access-oracle.medium.spec.ts
+
+      - name: Push contrib/release
+        if: steps.tag.outputs.skip != 'true'
+        working-directory: src
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          git add -A
+          git diff --cached --quiet || git commit -q -m "chore: regenerate OpenAPI, SDK, SQL and migration order for $TAG"
+          git push --force-with-lease origin HEAD:contrib/release
+
+      - uses: docker/setup-buildx-action@b5ca514318bd6ebac0fb2aedd5d36ec1b5c232a2 # v3.10.0
+        if: steps.tag.outputs.skip != 'true'
+
+      - uses: docker/login-action@74a5d142397b4f367a81961eba4e8cd7edddf772 # v3.4.0
+        if: steps.tag.outputs.skip != 'true'
+        with:
+          registry: ghcr.io
+          username: ${{ github.repository_owner }}
+          password: ${{ github.token }}
+
+      - name: Apply branding
+        if: steps.tag.outputs.skip != 'true'
+        working-directory: src
+        env:
+          FORK_VERSION: ${{ steps.tag.outputs.tag }}
+        run: |
+          command -v jq >/dev/null && command -v identify >/dev/null || { sudo apt-get update; sudo apt-get install -y jq imagemagick; }
+          ./branding/scripts/apply-branding.sh
+          ./branding/scripts/verify-branding.sh
+
+      - name: Build and push the server image
+        if: steps.tag.outputs.skip != 'true'
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: src
+          file: src/server/Dockerfile
+          platforms: linux/amd64
+          build-args: |
+            DEVICE=cpu
+            BUILD_ID=${{ github.run_id }}
+            BUILD_SOURCE_REF=${{ steps.tag.outputs.tag }}-contrib
+          tags: |
+            ghcr.io/alebartos/gallery-server:${{ steps.tag.outputs.tag }}-contrib
+            ghcr.io/alebartos/gallery-server:contrib
+          labels: org.opencontainers.image.source=https://github.com/alebartos/gallery
+          push: true
+          cache-from: type=gha,scope=contrib-server
+          cache-to: type=gha,scope=contrib-server,mode=max
+
+      - name: Publish the release
+        if: steps.tag.outputs.skip != 'true'
+        working-directory: src
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          gh release delete "contrib-$TAG" -R "$GITHUB_REPOSITORY" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "contrib-$TAG" -R "$GITHUB_REPOSITORY" --target "$(git rev-parse HEAD)" \
+            --title "Gallery $TAG + space contributors" \
+            --notes "Image: \`ghcr.io/alebartos/gallery-server:$TAG-contrib\` (also \`:contrib\`). Use it with \`ghcr.io/open-noodle/gallery-ml:$TAG\`."
