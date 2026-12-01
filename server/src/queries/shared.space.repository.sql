@@ -3689,6 +3689,7 @@ where
   and "shared_space_contribution"."assetId" in ($3)
   and "asset"."ownerId" = $4
   and "asset"."deletedAt" is null
+  and "asset"."visibility" in ($5, $6)
   and not (
     exists (
       select
@@ -3713,6 +3714,19 @@ where
         and "other"."spaceId" <> "shared_space_contribution"."spaceId"
     )
   )
+
+-- SharedSpaceRepository.getTrashableSpaceAssets
+select
+  "shared_space_asset"."assetId"
+from
+  "shared_space_asset"
+  inner join "asset" on "asset"."id" = "shared_space_asset"."assetId"
+where
+  "shared_space_asset"."spaceId" = $1
+  and "shared_space_asset"."assetId" in ($2)
+  and "asset"."ownerId" = $3
+  and "asset"."deletedAt" is null
+  and "asset"."visibility" in ($4, $5)
 
 -- SharedSpaceRepository.getSpaceDuplicatesByChecksums
 select

@@ -5177,6 +5177,7 @@ export class SharedSpaceRepository {
       .where('shared_space_contribution.assetId', 'in', assetIds)
       .where('asset.ownerId', '=', custodianId)
       .where('asset.deletedAt', 'is', null)
+      .where('asset.visibility', 'in', visibleSpaceAssetVisibilities)
       .where((eb) =>
         eb.not(
           eb.or([
@@ -5197,6 +5198,28 @@ export class SharedSpaceRepository {
           ]),
         ),
       )
+      .execute();
+    return rows.map((row) => row.assetId);
+  }
+
+  /**
+  The ids among assetIds that are the custodian's own photos placed directly in this space, not trashed, and not in
+  the locked folder. Used when the owner lets contributors trash any of them (contributorsCanTrashSpaceAssets).
+  */
+  @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID, [DummyValue.UUID]] })
+  async getTrashableSpaceAssets(spaceId: string, custodianId: string, assetIds: string[]): Promise<string[]> {
+    if (assetIds.length === 0) {
+      return [];
+    }
+    const rows = await this.db
+      .selectFrom('shared_space_asset')
+      .innerJoin('asset', 'asset.id', 'shared_space_asset.assetId')
+      .select('shared_space_asset.assetId')
+      .where('shared_space_asset.spaceId', '=', spaceId)
+      .where('shared_space_asset.assetId', 'in', assetIds)
+      .where('asset.ownerId', '=', custodianId)
+      .where('asset.deletedAt', 'is', null)
+      .where('asset.visibility', 'in', visibleSpaceAssetVisibilities)
       .execute();
     return rows.map((row) => row.assetId);
   }

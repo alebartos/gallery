@@ -4441,6 +4441,8 @@ export type SharedSpaceResponseDto = {
     contributionsOwnedBySpace?: boolean;
     /** Whether members can move to the trash the photos they uploaded into the space */
     contributorsCanTrashOwnUploads?: boolean;
+    /** Whether those members can also trash any of the custodian's own photos in the space */
+    contributorsCanTrashSpaceAssets?: boolean;
     /** Creation date */
     createdAt: string;
     /** Creator user ID */
@@ -4501,6 +4503,8 @@ export type SharedSpaceUpdateDto = {
     contributionsOwnedBySpace?: boolean;
     /** Let members move to the trash the photos they uploaded into the space (owner only) */
     contributorsCanTrashOwnUploads?: boolean;
+    /** Also let them trash any of the custodian's own photos in the space; needs the trash setting (owner only) */
+    contributorsCanTrashSpaceAssets?: boolean;
     /** Space description */
     description?: string;
     /** Let editors add members (null follows the server setting) */
