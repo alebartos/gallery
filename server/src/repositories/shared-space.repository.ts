@@ -5171,6 +5171,18 @@ export class SharedSpaceRepository {
       .where('asset.ownerId', '=', ownerId)
       .where('asset.checksum', 'in', checksums)
       .where('asset.deletedAt', 'is', null)
+      .where('asset.visibility', 'in', visibleSpaceAssetVisibilities)
       .execute();
+  }
+
+  /** Space-only accounts (specs/2026-12-01-space-contributors-design.md §6). */
+  async setSpaceOnly(userId: string, spaceOnly: boolean): Promise<void> {
+    await (spaceOnly
+      ? this.db
+          .insertInto('user_space_only')
+          .values({ userId })
+          .onConflict((oc) => oc.doNothing())
+          .execute()
+      : this.db.deleteFrom('user_space_only').where('userId', '=', userId).execute());
   }
 }

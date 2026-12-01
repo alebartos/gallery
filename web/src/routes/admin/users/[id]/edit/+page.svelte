@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SpaceOnlySetting from '#lib/gallery/admin/SpaceOnlySetting.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { createPreloadedQuery, executeMutation } from '#lib/queries/client.ts';
   import { getStorageQuery } from '#lib/queries/server-info.query.ts';
@@ -79,5 +80,6 @@
     <Field label={$t('admin.admin_user')}>
       <Switch bind:checked={isAdmin} class="mt-4" />
     </Field>
+    <SpaceOnlySetting userId={user.id} {isAdmin} />
   {/if}
 </FormModal>

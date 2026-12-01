@@ -494,6 +494,17 @@ export class GalleryPersonAccess {
 export class SharedSpaceAccess {
   constructor(private db: Kysely<DB>) {}
 
+  /** A space-only account has no library of its own (specs/2026-12-01-space-contributors-design.md §6). */
+  @GenerateSql({ params: [DummyValue.UUID] })
+  async isSpaceOnly(userId: string): Promise<boolean> {
+    const row = await this.db
+      .selectFrom('user_space_only')
+      .select('userId')
+      .where('userId', '=', userId)
+      .executeTakeFirst();
+    return !!row;
+  }
+
   @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID_SET] })
   @ChunkedSet({ paramIndex: 1 })
   async checkMemberAccess(userId: string, spaceIds: Set<string>) {

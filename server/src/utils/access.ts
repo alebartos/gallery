@@ -310,7 +310,10 @@ const checkOtherAccess = async (access: AccessRepository, request: OtherAccessRe
     }
 
     case Permission.AssetUpload: {
-      return ids.has(auth.user.id) ? new Set([auth.user.id]) : new Set<string>();
+      // Gallery: a space-only account uploads only into spaces, as a contributor acting for the space's custodian.
+      return ids.has(auth.user.id) && !(await access.sharedSpace.isSpaceOnly(auth.user.id))
+        ? new Set([auth.user.id])
+        : new Set<string>();
     }
 
     case Permission.ArchiveRead: {

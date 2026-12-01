@@ -3714,3 +3714,4 @@ where
   and "asset"."ownerId" = $2
   and "asset"."checksum" in ($3)
   and "asset"."deletedAt" is null
+  and "asset"."visibility" in ($4, $5)
