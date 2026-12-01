@@ -5,6 +5,8 @@
 <script lang="ts">
   import NavigationBar from '#lib/components/shared-components/navigation-bar/NavigationBar.svelte';
   import UserSidebar from '#lib/components/shared-components/side-bar/UserSidebar.svelte';
+  import SpaceOnlySidebar from '#lib/gallery/sidebar/SpaceOnlySidebar.svelte';
+  import { spaceOnlyManager } from '#lib/gallery/space-only.svelte.ts';
   import { sidebarModeStore } from '#lib/stores/sidebar-mode.svelte.ts';
   import type { HeaderButtonActionItem } from '#lib/types.ts';
   import { openFileUploadDialog } from '#lib/utils/file-uploader.ts';
@@ -66,7 +68,10 @@
 
 <header>
   {#if !hideNavbar}
-    <NavigationBar onUploadClick={() => openFileUploadDialog()} railAware={!sidebar} />
+    <NavigationBar
+      onUploadClick={spaceOnlyManager.spaceOnly ? undefined : () => openFileUploadDialog()}
+      railAware={!sidebar}
+    />
   {/if}
 </header>
 <!-- The two height sources are not interchangeable: with a navbar the grid sits *below* a real
@@ -94,7 +99,7 @@
   {#if sidebar}
     {@render sidebar()}
   {:else}
-    <UserSidebar />
+    {#if spaceOnlyManager.spaceOnly}<SpaceOnlySidebar />{:else}<UserSidebar />{/if}
   {/if}
 
   <main class="relative">
