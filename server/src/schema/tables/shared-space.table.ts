@@ -83,6 +83,14 @@ export class SharedSpaceTable {
   @Column({ type: 'boolean', nullable: true })
   editorsCanChangeRoles!: boolean | null;
 
+  // Space contributors (specs/2026-12-01-space-contributors-design.md): uploads by members belong to the space's
+  // custodian, and their uploader may trash them. Owner-only switches, off by default.
+  @Column({ type: 'boolean', default: false })
+  contributionsOwnedBySpace!: Generated<boolean>;
+
+  @Column({ type: 'boolean', default: false })
+  contributorsCanTrashOwnUploads!: Generated<boolean>;
+
   @Column({ type: 'timestamp with time zone', nullable: true })
   lastActivityAt!: Timestamp | null;
 
