@@ -112,6 +112,7 @@ export const newAccessRepositoryMock = (): IAccessRepositoryMock => {
     },
 
     sharedSpace: {
+      isSpaceOnly: vitest.fn().mockResolvedValue(false),
       checkMemberAccess: vitest.fn().mockResolvedValue(new Set()),
       checkTagAccess: vitest.fn().mockResolvedValue(new Set()),
     },

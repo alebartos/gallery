@@ -12,6 +12,7 @@
   import ArchiveAction from '#lib/gallery/actions/ArchiveAction.svelte';
   import FavoriteAction from '#lib/gallery/actions/FavoriteAction.svelte';
   import type { OnArchive, OnFavorite } from '#lib/gallery/actions/on-archive.ts';
+  import TrashOwnUploadsAction from '#lib/gallery/spaces/TrashOwnUploadsAction.svelte';
   import AlbumStackBulkActions from '#lib/gallery/stack/AlbumStackBulkActions.svelte';
   import ChangeDate from '#lib/gallery/timeline/actions/ChangeDateAction.svelte';
   import ChangeDescription from '#lib/gallery/timeline/actions/ChangeDescriptionAction.svelte';
@@ -64,7 +65,12 @@
     editable-subset fallback (`canEditAsset`'s space derivation) when `POST /assets/editable`
     is unreachable — absent it, the fallback narrows to the owned subset, same as pre-#734.
     */
-    space?: { id: string; canWrite: boolean; members?: SharedSpaceMemberResponseDto[] };
+    space?: {
+      id: string;
+      canWrite: boolean;
+      members?: SharedSpaceMemberResponseDto[];
+      canTrashOwnUploads?: boolean;
+    };
     downloadFilename?: string;
     /** Remove-from-album / remove-from-space result handler. */
     onRemove?: (assetIds: string[]) => void;
@@ -250,6 +256,9 @@
            direct-space pages render it top-level today. RemoveFromAlbum stays in the menu below,
            mirroring the album page. A surface only ever has one of the two removes. -->
       <RemoveFromSpaceAction spaceId={space.id} {onRemove} />
+    {/if}
+    {#if space?.canTrashOwnUploads}
+      <TrashOwnUploadsAction spaceId={space.id} onTrash={onAssetDelete} />
     {/if}
     <ButtonContextMenu icon={mdiDotsVertical} title={$t('menu')} offset={{ x: 175, y: 25 }}>
       {#if caps.canDownload}

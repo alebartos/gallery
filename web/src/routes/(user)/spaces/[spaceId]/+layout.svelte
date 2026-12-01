@@ -4,6 +4,7 @@
   import MenuOption from '#lib/components/shared-components/context-menu/MenuOption.svelte';
   import SpaceHero from '#lib/components/spaces/space-hero.svelte';
   import SpaceTabs from '#lib/components/spaces/space-tabs.svelte';
+  import { canUploadToSpace, uploadToSpace } from '#lib/gallery/spaces/space-contributions.ts';
   import { invalidateSpaces } from '#lib/gallery/spaces/space.query.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { spaceUiManager } from '#lib/managers/space-ui-manager.svelte.ts';
@@ -36,6 +37,7 @@
     mdiImagePlusOutline,
     mdiPaw,
     mdiPencilOutline,
+    mdiUpload,
   } from '@mdi/js';
   import type { Snippet } from 'svelte';
   import { t } from 'svelte-i18n';
@@ -261,6 +263,18 @@
               data-testid="space-add-photos"
             >
               <span class="hidden sm:inline">{$t('add_photos')}</span>
+            </Button>
+          {/if}
+          {#if canUploadToSpace(space, currentMember?.role)}
+            <Button
+              size="small"
+              color="secondary"
+              leadingIcon={mdiUpload}
+              onclick={() => void uploadToSpace(space.id)}
+              aria-label={$t('spaces_upload_to_space')}
+              data-testid="space-upload"
+            >
+              <span class="hidden sm:inline">{$t('spaces_upload_to_space')}</span>
             </Button>
           {/if}
           <ButtonContextMenu
