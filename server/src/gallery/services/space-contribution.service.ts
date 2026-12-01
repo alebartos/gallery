@@ -122,6 +122,18 @@ export class GallerySpaceContributionService extends AssetMediaService {
     };
   }
 
+  /** The ids among dto.ids the caller may move to the trash now; empty when the space does not allow it. */
+  async getTrashable(auth: AuthDto, spaceId: string, dto: BulkIdsDto): Promise<BulkIdsDto> {
+    const space = await this.requireContributor(auth, spaceId);
+    if (!space.contributorsCanTrashOwnUploads) {
+      return { ids: [] };
+    }
+    const ids = [...new Set(dto.ids)];
+    return {
+      ids: await this.sharedSpaceRepository.getTrashableContributions(spaceId, auth.user.id, space.createdById, ids),
+    };
+  }
+
   /** Moves the caller's own uploads into this space to the custodian's trash. All or nothing. */
   async trashOwnUploads(auth: AuthDto, spaceId: string, dto: BulkIdsDto): Promise<void> {
     const space = await this.requireContributor(auth, spaceId);
