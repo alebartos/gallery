@@ -5546,6 +5546,211 @@
         "x-immich-state": "Beta"
       }
     },
+    "/assets/space-contributions/{id}": {
+      "post": {
+        "description": "Uploads a new asset into a space as one of its editors or owners. The asset belongs to the space's custodian, its creator, and counts against their quota. Needs the space setting contributionsOwnedBySpace. Responds 409 when the creator is no longer an owner of the space.",
+        "operationId": "uploadToSpace",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetMediaCreateDto"
+              }
+            }
+          },
+          "description": "Asset Upload Information",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpaceContributionUploadResponseDto"
+                }
+              }
+            },
+            "description": "Asset is a duplicate"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpaceContributionUploadResponseDto"
+                }
+              }
+            },
+            "description": "Asset uploaded successfully"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Upload a photo into a space",
+        "tags": [
+          "Assets"
+        ],
+        "x-immich-history": [
+          {
+            "version": "v1",
+            "state": "Added"
+          },
+          {
+            "version": "v1",
+            "state": "Beta"
+          }
+        ],
+        "x-immich-permission": "asset.upload",
+        "x-immich-state": "Beta"
+      }
+    },
+    "/assets/space-contributions/{id}/check": {
+      "post": {
+        "description": "Like the bulk upload check, but reports a duplicate only when the photo is already in the space. Same access as uploading into the space.",
+        "operationId": "checkUploadToSpace",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetBulkUploadCheckDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetBulkUploadCheckResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Check uploads into a space for duplicates",
+        "tags": [
+          "Assets"
+        ],
+        "x-immich-history": [
+          {
+            "version": "v1",
+            "state": "Added"
+          },
+          {
+            "version": "v1",
+            "state": "Beta"
+          }
+        ],
+        "x-immich-permission": "asset.upload",
+        "x-immich-state": "Beta"
+      }
+    },
+    "/assets/space-contributions/{id}/trash": {
+      "post": {
+        "description": "Moves photos the caller uploaded into the space to the custodian's trash. Needs the space settings contributionsOwnedBySpace and contributorsCanTrashOwnUploads. Responds 400, trashing nothing, when any photo is not the caller's own upload into this space or is also in an album or another space.",
+        "operationId": "trashOwnUploads",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkIdsDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Move your uploads into a space to the trash",
+        "tags": [
+          "Assets"
+        ],
+        "x-immich-history": [
+          {
+            "version": "v1",
+            "state": "Added"
+          },
+          {
+            "version": "v1",
+            "state": "Beta"
+          }
+        ],
+        "x-immich-permission": "asset.delete",
+        "x-immich-state": "Beta"
+      }
+    },
     "/assets/spaces": {
       "post": {
         "description": "For each given asset the caller can read, the IDs of the caller's spaces that show it by any path: added to the space, in an album linked to it, or in a library linked to it, hidden from the timeline or not. Assets in none of them are left out, and hidden, locked and trashed assets are in none.",
@@ -45089,6 +45294,14 @@
             "description": "Space color",
             "nullable": true
           },
+          "contributionsOwnedBySpace": {
+            "description": "Whether editors can upload into the space, the uploads belonging to the space's custodian",
+            "type": "boolean"
+          },
+          "contributorsCanTrashOwnUploads": {
+            "description": "Whether members can move to the trash the photos they uploaded into the space",
+            "type": "boolean"
+          },
           "createdAt": {
             "description": "Creation date",
             "type": "string"
@@ -45251,6 +45464,14 @@
           "color": {
             "$ref": "#/components/schemas/UserAvatarColor",
             "description": "Space color"
+          },
+          "contributionsOwnedBySpace": {
+            "description": "Let editors upload into the space; the uploads belong to the space's custodian (owner only)",
+            "type": "boolean"
+          },
+          "contributorsCanTrashOwnUploads": {
+            "description": "Let members move to the trash the photos they uploaded into the space (owner only)",
+            "type": "boolean"
           },
           "description": {
             "description": "Space description",
@@ -46656,6 +46877,23 @@
           "isEditorDrawn",
           "spacePersonId",
           "spacePersonName"
+        ],
+        "type": "object"
+      },
+      "SpaceContributionUploadResponseDto": {
+        "properties": {
+          "id": {
+            "description": "Asset ID; absent for a duplicate of a photo outside the space",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AssetMediaStatus"
+          }
+        },
+        "required": [
+          "status"
         ],
         "type": "object"
       },
