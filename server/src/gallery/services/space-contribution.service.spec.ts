@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import { AssetMediaStatus, AssetUploadAction } from 'src/dtos/asset-media-response.dto.js';
 import { AssetMediaCreateDto } from 'src/dtos/asset-media.dto.js';
-import { AssetStatus, AssetVisibility, JobName, SharedSpaceRole } from 'src/enum.js';
+import { AssetStatus, AssetVisibility, JobName, SharedSpaceRole, SpaceCreatorPhotoAction } from 'src/enum.js';
 import { GallerySpaceContributionService } from 'src/gallery/services/space-contribution.service.js';
 import type { UploadFile } from 'src/types.js';
 import { factory, newUuid } from 'test/small.factory.js';
@@ -213,30 +213,78 @@ describe(GallerySpaceContributionService.name, () => {
       expect(mocks.event.emit).not.toHaveBeenCalled();
     });
 
-    it("with contributorsCanTrashSpaceAssets, trashes the custodian's photos in the space", async () => {
-      const s = { ...space(), contributorsCanTrashSpaceAssets: true };
+    it("with creatorPhotoAction trash, trashes the custodian's photos in the space", async () => {
+      const s = { ...space(), creatorPhotoAction: SpaceCreatorPhotoAction.Trash };
       const ids = [newUuid()];
       mocks.sharedSpace.getById.mockResolvedValue(s);
       membership({ [editor.id]: SharedSpaceRole.Editor, [creator.id]: SharedSpaceRole.Owner });
       mocks.user.get.mockResolvedValue(creator as never);
-      mocks.sharedSpace.getTrashableSpaceAssets.mockResolvedValue(ids);
+      mocks.sharedSpace.getSpaceCreatorAssets.mockResolvedValue(ids);
       mocks.asset.updateAll.mockResolvedValue();
 
       await sut.trashOwnUploads(actor, s.id, { ids });
 
-      expect(mocks.sharedSpace.getTrashableSpaceAssets).toHaveBeenCalledWith(s.id, creator.id, ids);
+      expect(mocks.sharedSpace.getSpaceCreatorAssets).toHaveBeenCalledWith(s.id, creator.id, ids);
       expect(mocks.sharedSpace.getTrashableContributions).not.toHaveBeenCalled();
       expect(mocks.event.emit).toHaveBeenCalledWith('AssetTrashAll', { assetIds: ids, userId: creator.id });
     });
 
-    it('with contributorsCanTrashSpaceAssets, trashes nothing once the creator is no longer an owner', async () => {
-      const s = { ...space(), contributorsCanTrashSpaceAssets: true };
+    it('with creatorPhotoAction trash, trashes nothing once the creator is no longer an owner', async () => {
+      const s = { ...space(), creatorPhotoAction: SpaceCreatorPhotoAction.Trash };
       mocks.sharedSpace.getById.mockResolvedValue(s);
       membership({ [editor.id]: SharedSpaceRole.Editor, [creator.id]: SharedSpaceRole.Editor });
 
       await expect(sut.trashOwnUploads(actor, s.id, { ids: [newUuid()] })).rejects.toBeInstanceOf(ConflictException);
-      expect(mocks.sharedSpace.getTrashableSpaceAssets).not.toHaveBeenCalled();
+      expect(mocks.sharedSpace.getSpaceCreatorAssets).not.toHaveBeenCalled();
       expect(mocks.asset.updateAll).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('removeFromAlbums', () => {
+    const removeSpace = () => ({ ...space(), creatorPhotoAction: SpaceCreatorPhotoAction.RemoveFromAlbum });
+
+    it("takes the photos out of the custodian's linked albums, as the custodian", async () => {
+      const s = removeSpace();
+      const [a1, a2] = [newUuid(), newUuid()];
+      const [p1, p2] = [newUuid(), newUuid()];
+      mocks.sharedSpace.getById.mockResolvedValue(s);
+      membership({ [editor.id]: SharedSpaceRole.Editor, [creator.id]: SharedSpaceRole.Owner });
+      mocks.user.get.mockResolvedValue(creator as never);
+      mocks.sharedSpace.getSpaceAlbumAssets.mockResolvedValue([
+        { albumId: a1, assetId: p1 },
+        { albumId: a2, assetId: p1 },
+        { albumId: a1, assetId: p2 },
+      ]);
+      mocks.access.album.checkOwnerAccess.mockResolvedValue(new Set([a1, a2]));
+      mocks.album.getAssetIds.mockImplementation((albumId: string, ids: string[]) => Promise.resolve(new Set(ids)));
+      mocks.album.getById.mockResolvedValue(undefined);
+
+      await sut.removeFromAlbums(actor, s.id, { ids: [p1, p2] });
+
+      expect(mocks.album.removeAssetIds).toHaveBeenCalledWith(a1, [p1, p2]);
+      expect(mocks.album.removeAssetIds).toHaveBeenCalledWith(a2, [p1]);
+      expect(mocks.asset.updateAll).not.toHaveBeenCalled();
+    });
+
+    it('removes nothing when one photo is not in a linked album of the custodian', async () => {
+      const s = removeSpace();
+      const ids = [newUuid(), newUuid()];
+      mocks.sharedSpace.getById.mockResolvedValue(s);
+      membership({ [editor.id]: SharedSpaceRole.Editor, [creator.id]: SharedSpaceRole.Owner });
+      mocks.user.get.mockResolvedValue(creator as never);
+      mocks.sharedSpace.getSpaceAlbumAssets.mockResolvedValue([{ albumId: newUuid(), assetId: ids[0] }]);
+
+      await expect(sut.removeFromAlbums(actor, s.id, { ids })).rejects.toBeInstanceOf(BadRequestException);
+      expect(mocks.album.removeAssetIds).not.toHaveBeenCalled();
+    });
+
+    it('is refused when the owner chose trash instead', async () => {
+      const s = { ...space(), creatorPhotoAction: SpaceCreatorPhotoAction.Trash };
+      mocks.sharedSpace.getById.mockResolvedValue(s);
+      membership({ [editor.id]: SharedSpaceRole.Editor });
+
+      await expect(sut.removeFromAlbums(actor, s.id, { ids: [newUuid()] })).rejects.toBeInstanceOf(ForbiddenException);
+      expect(mocks.sharedSpace.getSpaceAlbumAssets).not.toHaveBeenCalled();
     });
   });
 });

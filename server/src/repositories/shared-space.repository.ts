@@ -5203,25 +5203,74 @@ export class SharedSpaceRepository {
   }
 
   /**
-  The ids among assetIds that are the custodian's own photos placed directly in this space, not trashed, and not in
-  the locked folder. Used when the owner lets contributors trash any of them (contributorsCanTrashSpaceAssets).
+  The ids among assetIds that are the custodian's own photos shown in this space, placed in it directly or through an
+  album linked to it; not trashed, not in the locked folder. What a contributor may trash when creatorPhotoAction is
+  'trash'.
   */
   @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID, [DummyValue.UUID]] })
-  async getTrashableSpaceAssets(spaceId: string, custodianId: string, assetIds: string[]): Promise<string[]> {
+  async getSpaceCreatorAssets(spaceId: string, custodianId: string, assetIds: string[]): Promise<string[]> {
     if (assetIds.length === 0) {
       return [];
     }
     const rows = await this.db
-      .selectFrom('shared_space_asset')
-      .innerJoin('asset', 'asset.id', 'shared_space_asset.assetId')
-      .select('shared_space_asset.assetId')
-      .where('shared_space_asset.spaceId', '=', spaceId)
-      .where('shared_space_asset.assetId', 'in', assetIds)
+      .selectFrom('asset')
+      .select('asset.id')
+      .where('asset.id', 'in', assetIds)
       .where('asset.ownerId', '=', custodianId)
       .where('asset.deletedAt', 'is', null)
       .where('asset.visibility', 'in', visibleSpaceAssetVisibilities)
+      .where((eb) =>
+        eb.or([
+          eb.exists(
+            eb
+              .selectFrom('shared_space_asset')
+              .whereRef('shared_space_asset.assetId', '=', 'asset.id')
+              .where('shared_space_asset.spaceId', '=', spaceId),
+          ),
+          eb.exists(
+            eb
+              .selectFrom('album_asset')
+              .innerJoin('shared_space_album', 'shared_space_album.albumId', 'album_asset.albumId')
+              .whereRef('album_asset.assetId', '=', 'asset.id')
+              .where('shared_space_album.spaceId', '=', spaceId),
+          ),
+        ]),
+      )
       .execute();
-    return rows.map((row) => row.assetId);
+    return rows.map((row) => row.id);
+  }
+
+  /**
+  For assetIds, every (album, photo) pair where the photo is in an album linked to this space and owned by the custodian.
+  What a contributor's removal takes out when creatorPhotoAction is 'removeFromAlbum'. Trashed and locked photos are left.
+  */
+  @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID, [DummyValue.UUID]] })
+  getSpaceAlbumAssets(
+    spaceId: string,
+    custodianId: string,
+    assetIds: string[],
+  ): Promise<Array<{ albumId: string; assetId: string }>> {
+    if (assetIds.length === 0) {
+      return Promise.resolve([]);
+    }
+    return this.db
+      .selectFrom('album_asset')
+      .innerJoin('shared_space_album', 'shared_space_album.albumId', 'album_asset.albumId')
+      .innerJoin('album', 'album.id', 'album_asset.albumId')
+      .innerJoin('album_user', (join) =>
+        join
+          .onRef('album_user.albumId', '=', 'album_asset.albumId')
+          .on('album_user.role', '=', AlbumUserRole.Owner)
+          .on('album_user.userId', '=', custodianId),
+      )
+      .innerJoin('asset', 'asset.id', 'album_asset.assetId')
+      .select(['album_asset.albumId', 'album_asset.assetId'])
+      .where('shared_space_album.spaceId', '=', spaceId)
+      .where('album.deletedAt', 'is', null)
+      .where('album_asset.assetId', 'in', assetIds)
+      .where('asset.deletedAt', 'is', null)
+      .where('asset.visibility', 'in', visibleSpaceAssetVisibilities)
+      .execute();
   }
 
   /** The custodian's photos in this space whose checksum is one of `checksums`: the only duplicates a contributor may learn of. */

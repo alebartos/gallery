@@ -8,6 +8,13 @@ export enum SharedSpaceRole {
   Viewer = 'viewer',
 }
 
+/** What the delete button of a space contributor does to the creator's photos in the space (space contributors §2.3). */
+export enum SpaceCreatorPhotoAction {
+  None = 'none',
+  RemoveFromAlbum = 'removeFromAlbum',
+  Trash = 'trash',
+}
+
 export enum SharedSpaceActivityType {
   AssetAdd = 'asset_add',
   AssetRemove = 'asset_remove',

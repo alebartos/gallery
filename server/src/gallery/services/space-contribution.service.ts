@@ -8,10 +8,20 @@ import {
 } from 'src/dtos/asset-media-response.dto.js';
 import { AssetBulkUploadCheckDto, AssetMediaCreateDto } from 'src/dtos/asset-media.dto.js';
 import { AuthDto } from 'src/dtos/auth.dto.js';
-import { AssetStatus, AssetVisibility, JobName, SharedSpaceActivityType, SharedSpaceRole } from 'src/enum.js';
+import {
+  AssetStatus,
+  AssetVisibility,
+  JobName,
+  Permission,
+  SharedSpaceActivityType,
+  SharedSpaceRole,
+  SpaceCreatorPhotoAction,
+} from 'src/enum.js';
 import { SpaceContributionUploadResponseDto } from 'src/gallery/dtos/space-contribution.dto.js';
+import { removeAlbumAssetContributions } from 'src/gallery/utils/space-album-contribution.js';
 import { AssetMediaService } from 'src/services/asset-media.service.js';
 import type { UploadFile } from 'src/types.js';
+import { removeAssets } from 'src/utils/asset.util.js';
 import { fromChecksum } from 'src/utils/request.js';
 
 type Space = {
@@ -19,14 +29,14 @@ type Space = {
   createdById: string;
   contributionsOwnedBySpace: boolean;
   contributorsCanTrashOwnUploads: boolean;
-  contributorsCanTrashSpaceAssets: boolean;
+  creatorPhotoAction: SpaceCreatorPhotoAction;
 };
 
 /**
 Space contributors (specs/2026-12-01-space-contributors-design.md): an Editor or Owner uploads into a space, and the
 upload belongs to the space's custodian (its creator, while they are an Owner of it). The uploader may later move their
-own uploads to the trash when the space allows it, or any of the custodian's photos in the space when the owner allows
-that too (§2.3). Every gate is here; the truth table is §2.2 of the design.
+own uploads to the trash when the space allows it. The owner may also choose what a contributor's delete button does to
+the custodian's own photos in the space: remove them from the space's albums, or trash them (§2.3). Every gate is here; the truth table is §2.2 of the design.
 
 It extends AssetMediaService to run upstream's upload unchanged under the custodian's identity. AssetMediaService
 registers no job or event handler, so nothing runs twice.
@@ -127,7 +137,7 @@ export class GallerySpaceContributionService extends AssetMediaService {
   /** The ids among dto.ids the caller may move to the trash now; empty when the space does not allow it. */
   async getTrashable(auth: AuthDto, spaceId: string, dto: BulkIdsDto): Promise<BulkIdsDto> {
     const space = await this.requireContributor(auth, spaceId);
-    if (!space.contributorsCanTrashOwnUploads) {
+    if (!canTrash(space)) {
       return { ids: [] };
     }
     return { ids: await this.trashableIds(auth, space, [...new Set(dto.ids)]) };
@@ -136,7 +146,7 @@ export class GallerySpaceContributionService extends AssetMediaService {
   /** Moves photos of this space to the custodian's trash, as getTrashable allows. All or nothing. */
   async trashOwnUploads(auth: AuthDto, spaceId: string, dto: BulkIdsDto): Promise<void> {
     const space = await this.requireContributor(auth, spaceId);
-    if (!space.contributorsCanTrashOwnUploads) {
+    if (!canTrash(space)) {
       throw new ForbiddenException('This space does not let members trash their uploads');
     }
 
@@ -144,7 +154,7 @@ export class GallerySpaceContributionService extends AssetMediaService {
     const trashable = await this.trashableIds(auth, space, ids);
     if (trashable.length !== ids.length) {
       throw new BadRequestException(
-        space.contributorsCanTrashSpaceAssets
+        space.creatorPhotoAction === SpaceCreatorPhotoAction.Trash
           ? "Only the space creator's own photos in this space can be moved to the trash"
           : 'Only your own uploads into this space can be moved to the trash, and not once they are in an album or another space',
       );
@@ -162,14 +172,76 @@ export class GallerySpaceContributionService extends AssetMediaService {
     });
   }
 
+  /** The ids among dto.ids the caller may remove from the space's albums now; empty unless the owner chose that. */
+  async getRemovable(auth: AuthDto, spaceId: string, dto: BulkIdsDto): Promise<BulkIdsDto> {
+    const space = await this.requireContributor(auth, spaceId);
+    if (space.creatorPhotoAction !== SpaceCreatorPhotoAction.RemoveFromAlbum) {
+      return { ids: [] };
+    }
+    const custodian = await this.getCustodian(space);
+    const pairs = await this.sharedSpaceRepository.getSpaceAlbumAssets(spaceId, custodian.user.id, [
+      ...new Set(dto.ids),
+    ]);
+    return { ids: [...new Set(pairs.map(({ assetId }) => assetId))] };
+  }
+
   /**
-  With contributorsCanTrashSpaceAssets: any of the custodian's own photos in the space, also when they are in an album
-  or another space, and only while the custodian is an Owner (409 otherwise). Without it: the caller's own uploads.
+  Takes the custodian's photos out of every album of theirs linked to this space, so they leave the space; the photos
+  stay in the custodian's library. All or nothing.
+  */
+  async removeFromAlbums(auth: AuthDto, spaceId: string, dto: BulkIdsDto): Promise<void> {
+    const space = await this.requireContributor(auth, spaceId);
+    if (space.creatorPhotoAction !== SpaceCreatorPhotoAction.RemoveFromAlbum) {
+      throw new ForbiddenException('This space does not let members remove photos from its albums');
+    }
+    const custodian = await this.getCustodian(space);
+    const ids = [...new Set(dto.ids)];
+    const pairs = await this.sharedSpaceRepository.getSpaceAlbumAssets(spaceId, custodian.user.id, ids);
+    if (new Set(pairs.map(({ assetId }) => assetId)).size !== ids.length) {
+      throw new BadRequestException("Only the space creator's own photos in this space's albums can be removed");
+    }
+
+    const byAlbum = new Map<string, string[]>();
+    for (const { albumId, assetId } of pairs) {
+      byAlbum.set(albumId, [...(byAlbum.get(albumId) ?? []), assetId]);
+    }
+    // AlbumService.removeAssets, run as the album's owner (the custodian).
+    for (const [albumId, assetIds] of byAlbum) {
+      const results = await removeAssets(
+        custodian,
+        { access: this.accessRepository, bulk: this.albumRepository },
+        { parentId: albumId, assetIds, canAlwaysRemove: Permission.AlbumDelete },
+      );
+      await removeAlbumAssetContributions(
+        { event: this.eventRepository, spaceAlbum: this.spaceAlbumRepository },
+        { albumId, results },
+      );
+      const album = await this.albumRepository.getById(albumId, custodian.user.id);
+      if (album?.albumThumbnailAssetId && assetIds.includes(album.albumThumbnailAssetId)) {
+        await this.albumRepository.updateThumbnails();
+      }
+      await this.eventRepository.emit('AlbumUpdate', {
+        id: albumId,
+        userIds: album?.albumUsers.map(({ user }) => user.id) ?? [],
+        recipientIds: [],
+      });
+    }
+    await this.sharedSpaceRepository.logActivity({
+      spaceId,
+      userId: auth.user.id,
+      type: SharedSpaceActivityType.AssetRemove,
+      data: { count: ids.length },
+    });
+  }
+
+  /**
+  With creatorPhotoAction 'trash': any of the custodian's own photos in the space, directly or through a linked album,
+  and only while the custodian is an Owner (409 otherwise). Otherwise: the caller's own uploads.
   */
   private async trashableIds(auth: AuthDto, space: Space, ids: string[]): Promise<string[]> {
-    if (space.contributorsCanTrashSpaceAssets) {
+    if (space.creatorPhotoAction === SpaceCreatorPhotoAction.Trash) {
       const custodian = await this.getCustodian(space);
-      return this.sharedSpaceRepository.getTrashableSpaceAssets(space.id, custodian.user.id, ids);
+      return this.sharedSpaceRepository.getSpaceCreatorAssets(space.id, custodian.user.id, ids);
     }
     return this.sharedSpaceRepository.getTrashableContributions(space.id, auth.user.id, space.createdById, ids);
   }
@@ -218,3 +290,6 @@ export class GallerySpaceContributionService extends AssetMediaService {
     };
   }
 }
+
+const canTrash = (space: Space) =>
+  space.contributorsCanTrashOwnUploads || space.creatorPhotoAction === SpaceCreatorPhotoAction.Trash;

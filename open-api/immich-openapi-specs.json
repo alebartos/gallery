@@ -5815,9 +5815,136 @@
         "x-immich-state": "Beta"
       }
     },
+    "/assets/space-contributions/{id}/removable": {
+      "post": {
+        "description": "Returns the ids among the given ones that are the custodian's own photos in albums of theirs linked to the space, when the space's creatorPhotoAction is 'removeFromAlbum'; empty otherwise. 409 when the creator is no longer an owner.",
+        "operationId": "getRemovableFromSpaceAlbums",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkIdsDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkIdsDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Which of these photos you may remove from the space's albums",
+        "tags": [
+          "Assets"
+        ],
+        "x-immich-history": [
+          {
+            "version": "v1",
+            "state": "Added"
+          },
+          {
+            "version": "v1",
+            "state": "Beta"
+          }
+        ],
+        "x-immich-permission": "albumAsset.delete",
+        "x-immich-state": "Beta"
+      }
+    },
+    "/assets/space-contributions/{id}/remove-from-albums": {
+      "post": {
+        "description": "Takes the custodian's own photos out of every album of theirs linked to the space, so they leave the space and stay in the custodian's library. Needs creatorPhotoAction 'removeFromAlbum' (403 otherwise) and a custodian (409). Responds 400, removing nothing, when any photo does not qualify.",
+        "operationId": "removeFromSpaceAlbums",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkIdsDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Remove photos from the space's albums",
+        "tags": [
+          "Assets"
+        ],
+        "x-immich-history": [
+          {
+            "version": "v1",
+            "state": "Added"
+          },
+          {
+            "version": "v1",
+            "state": "Beta"
+          }
+        ],
+        "x-immich-permission": "albumAsset.delete",
+        "x-immich-state": "Beta"
+      }
+    },
     "/assets/space-contributions/{id}/trash": {
       "post": {
-        "description": "Moves photos of the space to the custodian's trash. Needs the space settings contributionsOwnedBySpace and contributorsCanTrashOwnUploads. Without contributorsCanTrashSpaceAssets only the caller's own uploads that are in no album or other space qualify; with it any of the custodian's own photos in the space does, while the custodian is an owner (409 otherwise). Responds 400, trashing nothing, when any photo does not qualify.",
+        "description": "Moves photos of the space to the custodian's trash. Needs the space setting contributionsOwnedBySpace, and contributorsCanTrashOwnUploads or creatorPhotoAction 'trash'. With 'trash' any of the custodian's own photos shown in the space qualifies, directly or through a linked album, while the custodian is an owner (409 otherwise); without it only the caller's own uploads that are in no album or other space do. Responds 400, trashing nothing, when any photo does not qualify.",
         "operationId": "trashOwnUploads",
         "parameters": [
           {
@@ -5877,7 +6004,7 @@
     },
     "/assets/space-contributions/{id}/trashable": {
       "post": {
-        "description": "Returns the ids among the given ones that the caller may move to the trash now: their own uploads into the space, or with contributorsCanTrashSpaceAssets any of the custodian's own photos in it. Same access as the trash route; empty when the space does not let members trash their uploads.",
+        "description": "Returns the ids among the given ones that the caller may move to the trash now: their own uploads into the space, or with creatorPhotoAction 'trash' any of the custodian's own photos shown in it. Same access as the trash route; empty when the space does not let members trash their uploads.",
         "operationId": "getTrashableUploads",
         "parameters": [
           {
@@ -45539,10 +45666,6 @@
             "description": "Whether members can move to the trash the photos they uploaded into the space",
             "type": "boolean"
           },
-          "contributorsCanTrashSpaceAssets": {
-            "description": "Whether those members can also trash any of the custodian's own photos in the space",
-            "type": "boolean"
-          },
           "createdAt": {
             "description": "Creation date",
             "type": "string"
@@ -45550,6 +45673,10 @@
           "createdById": {
             "description": "Creator user ID",
             "type": "string"
+          },
+          "creatorPhotoAction": {
+            "$ref": "#/components/schemas/SpaceCreatorPhotoAction",
+            "description": "What a contributor's delete button does to the custodian's own photos in the space"
           },
           "description": {
             "description": "Space description",
@@ -45714,9 +45841,9 @@
             "description": "Let members move to the trash the photos they uploaded into the space (owner only)",
             "type": "boolean"
           },
-          "contributorsCanTrashSpaceAssets": {
-            "description": "Also let them trash any of the custodian's own photos in the space; needs the trash setting (owner only)",
-            "type": "boolean"
+          "creatorPhotoAction": {
+            "$ref": "#/components/schemas/SpaceCreatorPhotoAction",
+            "description": "What a contributor's delete button does to the custodian's own photos in the space: nothing, remove them from the space's albums, or trash them (owner only)"
           },
           "description": {
             "description": "Space description",
@@ -47141,6 +47268,14 @@
           "status"
         ],
         "type": "object"
+      },
+      "SpaceCreatorPhotoAction": {
+        "enum": [
+          "none",
+          "removeFromAlbum",
+          "trash"
+        ],
+        "type": "string"
       },
       "SpaceOnlyDto": {
         "properties": {
