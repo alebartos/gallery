@@ -19,12 +19,14 @@ type Space = {
   createdById: string;
   contributionsOwnedBySpace: boolean;
   contributorsCanTrashOwnUploads: boolean;
+  contributorsCanTrashSpaceAssets: boolean;
 };
 
 /**
 Space contributors (specs/2026-12-01-space-contributors-design.md): an Editor or Owner uploads into a space, and the
 upload belongs to the space's custodian (its creator, while they are an Owner of it). The uploader may later move their
-own uploads to the trash when the space allows it. Every gate is here; the truth table is §2.2 of the design.
+own uploads to the trash when the space allows it, or any of the custodian's photos in the space when the owner allows
+that too (§2.3). Every gate is here; the truth table is §2.2 of the design.
 
 It extends AssetMediaService to run upstream's upload unchanged under the custodian's identity. AssetMediaService
 registers no job or event handler, so nothing runs twice.
@@ -128,13 +130,10 @@ export class GallerySpaceContributionService extends AssetMediaService {
     if (!space.contributorsCanTrashOwnUploads) {
       return { ids: [] };
     }
-    const ids = [...new Set(dto.ids)];
-    return {
-      ids: await this.sharedSpaceRepository.getTrashableContributions(spaceId, auth.user.id, space.createdById, ids),
-    };
+    return { ids: await this.trashableIds(auth, space, [...new Set(dto.ids)]) };
   }
 
-  /** Moves the caller's own uploads into this space to the custodian's trash. All or nothing. */
+  /** Moves photos of this space to the custodian's trash, as getTrashable allows. All or nothing. */
   async trashOwnUploads(auth: AuthDto, spaceId: string, dto: BulkIdsDto): Promise<void> {
     const space = await this.requireContributor(auth, spaceId);
     if (!space.contributorsCanTrashOwnUploads) {
@@ -142,15 +141,12 @@ export class GallerySpaceContributionService extends AssetMediaService {
     }
 
     const ids = [...new Set(dto.ids)];
-    const trashable = await this.sharedSpaceRepository.getTrashableContributions(
-      spaceId,
-      auth.user.id,
-      space.createdById,
-      ids,
-    );
+    const trashable = await this.trashableIds(auth, space, ids);
     if (trashable.length !== ids.length) {
       throw new BadRequestException(
-        'Only your own uploads into this space can be moved to the trash, and not once they are in an album or another space',
+        space.contributorsCanTrashSpaceAssets
+          ? "Only the space creator's own photos in this space can be moved to the trash"
+          : 'Only your own uploads into this space can be moved to the trash, and not once they are in an album or another space',
       );
     }
 
@@ -164,6 +160,18 @@ export class GallerySpaceContributionService extends AssetMediaService {
       type: SharedSpaceActivityType.AssetRemove,
       data: { count: ids.length, trashed: true },
     });
+  }
+
+  /**
+  With contributorsCanTrashSpaceAssets: any of the custodian's own photos in the space, also when they are in an album
+  or another space, and only while the custodian is an Owner (409 otherwise). Without it: the caller's own uploads.
+  */
+  private async trashableIds(auth: AuthDto, space: Space, ids: string[]): Promise<string[]> {
+    if (space.contributorsCanTrashSpaceAssets) {
+      const custodian = await this.getCustodian(space);
+      return this.sharedSpaceRepository.getTrashableSpaceAssets(space.id, custodian.user.id, ids);
+    }
+    return this.sharedSpaceRepository.getTrashableContributions(space.id, auth.user.id, space.createdById, ids);
   }
 
   /** A member with role Editor or above, in a space whose owner turned contributions on. */
