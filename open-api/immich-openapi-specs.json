@@ -3145,6 +3145,130 @@
         "x-immich-state": "Stable"
       }
     },
+    "/admin/users/{id}/space-only": {
+      "get": {
+        "description": "A space-only account has no library of its own and uploads only into spaces.",
+        "operationId": "getUserSpaceOnly",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpaceOnlyDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Whether a user is space-only",
+        "tags": [
+          "Users"
+        ],
+        "x-immich-admin-only": true,
+        "x-immich-history": [
+          {
+            "version": "v1",
+            "state": "Added"
+          },
+          {
+            "version": "v1",
+            "state": "Beta"
+          }
+        ],
+        "x-immich-permission": "adminUser.read",
+        "x-immich-state": "Beta"
+      },
+      "put": {
+        "description": "A space-only account cannot upload into a library of its own; it can still upload into spaces whose owner allows it. Nothing already in the library is deleted. Not allowed for an admin.",
+        "operationId": "setUserSpaceOnly",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpaceOnlyDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpaceOnlyDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Make a user space-only, or give them their library back",
+        "tags": [
+          "Users"
+        ],
+        "x-immich-admin-only": true,
+        "x-immich-history": [
+          {
+            "version": "v1",
+            "state": "Added"
+          },
+          {
+            "version": "v1",
+            "state": "Beta"
+          }
+        ],
+        "x-immich-permission": "adminUser.update",
+        "x-immich-state": "Beta"
+      }
+    },
     "/admin/users/{id}/statistics": {
       "get": {
         "description": "Retrieve asset statistics for a specific user.",
@@ -28860,6 +28984,52 @@
         "x-immich-state": "Stable"
       }
     },
+    "/users/me/space-only": {
+      "get": {
+        "description": "A space-only account has no library of its own and uploads only into spaces.",
+        "operationId": "getMySpaceOnly",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpaceOnlyDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Whether my account is space-only",
+        "tags": [
+          "Users"
+        ],
+        "x-immich-history": [
+          {
+            "version": "v1",
+            "state": "Added"
+          },
+          {
+            "version": "v1",
+            "state": "Beta"
+          }
+        ],
+        "x-immich-permission": "user.read",
+        "x-immich-state": "Beta"
+      }
+    },
     "/users/profile-image": {
       "delete": {
         "description": "Delete the profile image of the current user.",
@@ -46894,6 +47064,18 @@
         },
         "required": [
           "status"
+        ],
+        "type": "object"
+      },
+      "SpaceOnlyDto": {
+        "properties": {
+          "spaceOnly": {
+            "description": "The account has no library of its own and uploads only into spaces",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "spaceOnly"
         ],
         "type": "object"
       },
