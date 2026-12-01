@@ -5725,7 +5725,7 @@
     },
     "/assets/space-contributions/{id}/trash": {
       "post": {
-        "description": "Moves photos the caller uploaded into the space to the custodian's trash. Needs the space settings contributionsOwnedBySpace and contributorsCanTrashOwnUploads. Responds 400, trashing nothing, when any photo is not the caller's own upload into this space or is also in an album or another space.",
+        "description": "Moves photos of the space to the custodian's trash. Needs the space settings contributionsOwnedBySpace and contributorsCanTrashOwnUploads. Without contributorsCanTrashSpaceAssets only the caller's own uploads that are in no album or other space qualify; with it any of the custodian's own photos in the space does, while the custodian is an owner (409 otherwise). Responds 400, trashing nothing, when any photo does not qualify.",
         "operationId": "trashOwnUploads",
         "parameters": [
           {
@@ -5785,7 +5785,7 @@
     },
     "/assets/space-contributions/{id}/trashable": {
       "post": {
-        "description": "Returns the ids among the given ones that the caller uploaded into the space and may move to the trash now. Same access as the trash route; empty when the space does not let members trash their uploads.",
+        "description": "Returns the ids among the given ones that the caller may move to the trash now: their own uploads into the space, or with contributorsCanTrashSpaceAssets any of the custodian's own photos in it. Same access as the trash route; empty when the space does not let members trash their uploads.",
         "operationId": "getTrashableUploads",
         "parameters": [
           {
@@ -44962,6 +44962,10 @@
             "description": "Whether members can move to the trash the photos they uploaded into the space",
             "type": "boolean"
           },
+          "contributorsCanTrashSpaceAssets": {
+            "description": "Whether those members can also trash any of the custodian's own photos in the space",
+            "type": "boolean"
+          },
           "createdAt": {
             "description": "Creation date",
             "type": "string"
@@ -45131,6 +45135,10 @@
           },
           "contributorsCanTrashOwnUploads": {
             "description": "Let members move to the trash the photos they uploaded into the space (owner only)",
+            "type": "boolean"
+          },
+          "contributorsCanTrashSpaceAssets": {
+            "description": "Also let them trash any of the custodian's own photos in the space; needs the trash setting (owner only)",
             "type": "boolean"
           },
           "description": {

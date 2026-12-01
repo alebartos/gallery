@@ -5,16 +5,18 @@ Space contributors: ACTOR × SPACE SETTINGS × CREATOR STATUS × OPERATION matri
 The access and RBAC oracles do not reach these gates (nothing is widened through `checkAccess`), so this file is
 their RBAC guarantee (CLAUDE.md rule 7). Every combination is enumerated:
   actors     the creator (Owner), a co-owner, an editor, a viewer, a non-member, a non-member server admin
-  settings   contributions off | uploads on | uploads and trash on
+  settings   contributions off | uploads on | uploads and trash on | uploads, trash and trash of the custodian's photos
   creator    still an Owner | demoted to Editor (the co-owner stays Owner)
   operations getUploader (the upload gate), checkUpload, trash of: own upload, another member's upload, a space photo
-             nobody contributed, an own upload that is also in an album; and the two settings through
+             nobody contributed, an own upload that is also in an album, a photo another member owns; and the three
+             settings through
              SharedSpaceService.update
 
 Expectations come from `expectedOutcome`, a restatement of §2.2 that imports nothing from the service. After every
 denied call the database is checked: no photo trashed, settings unchanged. The outcome grid is snapshotted.
-Mutation-check: removing the role check, the `contributionsOwnedBySpace` check, the trash setting check, or the
-album/other-space rule in getTrashableContributions each fails this spec.
+Mutation-check: removing the role check, the `contributionsOwnedBySpace` check, the trash setting check, the
+album/other-space rule in getTrashableContributions, the custodian check or the owner rule in getTrashableSpaceAssets
+each fails this spec.
 */
 import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import { Kysely } from 'kysely';
@@ -47,7 +49,7 @@ beforeAll(async () => {
 const ACTORS = ['creator', 'co-owner', 'editor', 'viewer', 'non-member', 'non-member-admin'] as const;
 type Actor = (typeof ACTORS)[number];
 
-const SETTINGS = ['off', 'upload', 'upload+trash'] as const;
+const SETTINGS = ['off', 'upload', 'upload+trash', 'upload+trash+all'] as const;
 type Setting = (typeof SETTINGS)[number];
 
 type Op =
@@ -57,9 +59,11 @@ type Op =
   | 'trash-other'
   | 'trash-plain'
   | 'trash-own-in-album'
+  | 'trash-foreign'
   | 'trashable-own'
   | 'set-contributionsOwnedBySpace'
-  | 'set-contributorsCanTrashOwnUploads';
+  | 'set-contributorsCanTrashOwnUploads'
+  | 'set-contributorsCanTrashSpaceAssets';
 const OPS: Op[] = [
   'upload',
   'check',
@@ -67,9 +71,11 @@ const OPS: Op[] = [
   'trash-other',
   'trash-plain',
   'trash-own-in-album',
+  'trash-foreign',
   'trashable-own',
   'set-contributionsOwnedBySpace',
   'set-contributorsCanTrashOwnUploads',
+  'set-contributorsCanTrashSpaceAssets',
 ];
 
 type Outcome = 'ok' | 'ok:0' | 'ok:1' | 400 | 403 | 409;
@@ -109,6 +115,16 @@ const expectedOutcome = (actor: Actor, setting: Setting, creatorIsOwner: boolean
   }
   if (op === 'upload' || op === 'check') {
     return creatorIsOwner ? 'ok' : 409;
+  }
+  if (setting === 'upload+trash+all') {
+    // Any of the custodian's own photos in the space, albums and other spaces included, while there is a custodian.
+    if (!creatorIsOwner) {
+      return 409;
+    }
+    if (op === 'trashable-own') {
+      return 'ok:1';
+    }
+    return op === 'trash-foreign' ? 400 : 'ok';
   }
   if (op === 'trashable-own') {
     return setting === 'upload+trash' ? 'ok:1' : 'ok:0';
@@ -157,7 +173,8 @@ const buildWorld = async (ctx: MediumTestContext, setting: Setting, creatorIsOwn
     createdById: users.creator.id,
     faceRecognitionEnabled: false,
     contributionsOwnedBySpace: setting !== 'off',
-    contributorsCanTrashOwnUploads: setting === 'upload+trash',
+    contributorsCanTrashOwnUploads: setting.startsWith('upload+trash'),
+    contributorsCanTrashSpaceAssets: setting === 'upload+trash+all',
   });
   const members: Array<[Actor | 'other-editor', SharedSpaceRole]> = [
     ['creator', creatorIsOwner ? SharedSpaceRole.Owner : SharedSpaceRole.Editor],
@@ -199,8 +216,12 @@ const buildWorld = async (ctx: MediumTestContext, setting: Setting, creatorIsOwn
   }
   const other = await contributed(users['other-editor']);
   const plain = await contributed(null);
+  // A photo in the space that another member owns: never the custodian's to trash.
+  const { asset: foreignAsset } = await ctx.newAsset({ ownerId: users['other-editor'].id });
+  await ctx.newSharedSpaceAsset({ spaceId: space.id, assetId: foreignAsset.id, addedById: users['other-editor'].id });
+  const foreign = foreignAsset.id;
 
-  return { users, space, own, other, plain };
+  return { users, space, own, other, plain, foreign };
 };
 
 const authOf = (user: User) => factory.auth({ user: { id: user.id, email: user.email, isAdmin: user.isAdmin } });
@@ -228,7 +249,7 @@ const stateOf = async (db: Kysely<DB>, spaceId: string) => {
     .execute();
   const space = await db
     .selectFrom('shared_space')
-    .select(['contributionsOwnedBySpace', 'contributorsCanTrashOwnUploads'])
+    .select(['contributionsOwnedBySpace', 'contributorsCanTrashOwnUploads', 'contributorsCanTrashSpaceAssets'])
     .where('id', '=', spaceId)
     .executeTakeFirstOrThrow();
   return { trashed: trashed.map(({ id }) => id).toSorted(), ...space };
@@ -266,6 +287,7 @@ describe('space contribution role matrix', () => {
               'trash-other': world.other,
               'trash-plain': world.plain,
               'trash-own-in-album': world.own[actor].inAlbum,
+              'trash-foreign': world.foreign,
             }[op as string];
 
             let outcome: Outcome;
@@ -288,8 +310,12 @@ describe('space contribution role matrix', () => {
                   break;
                 }
                 case 'set-contributionsOwnedBySpace':
-                case 'set-contributorsCanTrashOwnUploads': {
-                  const field = op.slice(4) as 'contributionsOwnedBySpace' | 'contributorsCanTrashOwnUploads';
+                case 'set-contributorsCanTrashOwnUploads':
+                case 'set-contributorsCanTrashSpaceAssets': {
+                  const field = op.slice(4) as
+                    | 'contributionsOwnedBySpace'
+                    | 'contributorsCanTrashOwnUploads'
+                    | 'contributorsCanTrashSpaceAssets';
                   const result = await spaces.update(auth, world.space.id, { [field]: !baseline[field] });
                   expect(result[field], key).toBe(!baseline[field]);
                   break;
@@ -322,13 +348,14 @@ describe('space contribution role matrix', () => {
             await db
               .updateTable('asset')
               .set({ deletedAt: null, status: AssetStatus.Active })
-              .where('ownerId', '=', world.users.creator.id)
+              .where('ownerId', 'in', [world.users.creator.id, world.users['other-editor'].id])
               .execute();
             await db
               .updateTable('shared_space')
               .set({
                 contributionsOwnedBySpace: baseline.contributionsOwnedBySpace,
                 contributorsCanTrashOwnUploads: baseline.contributorsCanTrashOwnUploads,
+                contributorsCanTrashSpaceAssets: baseline.contributorsCanTrashSpaceAssets,
               })
               .where('id', '=', world.space.id)
               .execute();

@@ -440,7 +440,8 @@ export class SharedSpaceService extends BaseService {
       dto.editorsCanAddMembers !== undefined ||
       dto.editorsCanChangeRoles !== undefined ||
       dto.contributionsOwnedBySpace !== undefined ||
-      dto.contributorsCanTrashOwnUploads !== undefined;
+      dto.contributorsCanTrashOwnUploads !== undefined ||
+      dto.contributorsCanTrashSpaceAssets !== undefined;
     const minimumRole = isOwnerOnlySettingsUpdate ? SharedSpaceRole.Owner : SharedSpaceRole.Editor;
     const callerMembership = await this.requireRole(auth, id, minimumRole);
 
@@ -492,6 +493,9 @@ export class SharedSpaceService extends BaseService {
     }
     if (dto.contributorsCanTrashOwnUploads !== undefined) {
       updatePayload.contributorsCanTrashOwnUploads = dto.contributorsCanTrashOwnUploads;
+    }
+    if (dto.contributorsCanTrashSpaceAssets !== undefined) {
+      updatePayload.contributorsCanTrashSpaceAssets = dto.contributorsCanTrashSpaceAssets;
     }
 
     const space =
@@ -4687,6 +4691,7 @@ export class SharedSpaceService extends BaseService {
     petsEnabled?: boolean;
     contributionsOwnedBySpace?: boolean;
     contributorsCanTrashOwnUploads?: boolean;
+    contributorsCanTrashSpaceAssets?: boolean;
     lastActivityAt?: Date | null;
   }): SharedSpaceResponseDto {
     return {
@@ -4703,6 +4708,7 @@ export class SharedSpaceService extends BaseService {
       petsEnabled: space.petsEnabled ?? true,
       contributionsOwnedBySpace: space.contributionsOwnedBySpace ?? false,
       contributorsCanTrashOwnUploads: space.contributorsCanTrashOwnUploads ?? false,
+      contributorsCanTrashSpaceAssets: space.contributorsCanTrashSpaceAssets ?? false,
       lastActivityAt: space.lastActivityAt ? space.lastActivityAt.toISOString() : null,
     };
   }

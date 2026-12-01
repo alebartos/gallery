@@ -35,5 +35,16 @@
         onCheckedChange={(checked) => void onChange({ contributorsCanTrashOwnUploads: checked })}
       />
     </Field>
+    {#if space.contributorsCanTrashOwnUploads && space.contributorsCanTrashSpaceAssets !== undefined}
+      <Field
+        label={$t('spaces_contributors_can_trash_space_assets')}
+        description={$t('spaces_contributors_can_trash_space_assets_description')}
+      >
+        <Switch
+          checked={space.contributorsCanTrashSpaceAssets}
+          onCheckedChange={(checked) => void onChange({ contributorsCanTrashSpaceAssets: checked })}
+        />
+      </Field>
+    {/if}
   {/if}
 </div>

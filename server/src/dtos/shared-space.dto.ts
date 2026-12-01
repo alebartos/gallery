@@ -46,6 +46,10 @@ const SharedSpaceUpdateSchema = z
       .boolean()
       .optional()
       .describe('Let members move to the trash the photos they uploaded into the space (owner only)'),
+    contributorsCanTrashSpaceAssets: z
+      .boolean()
+      .optional()
+      .describe("Also let them trash any of the custodian's own photos in the space; needs the trash setting (owner only)"),
   })
   .meta({ id: 'SharedSpaceUpdateDto' });
 
@@ -135,6 +139,10 @@ const SharedSpaceResponseSchema = z
       .boolean()
       .optional()
       .describe('Whether members can move to the trash the photos they uploaded into the space'),
+    contributorsCanTrashSpaceAssets: z
+      .boolean()
+      .optional()
+      .describe("Whether those members can also trash any of the custodian's own photos in the space"),
     hasPets: z.boolean().optional().describe('Whether any pet-type persons exist in this space'),
     lastActivityAt: z.string().nullable().optional().describe('Last activity timestamp (most recent asset add)'),
     recentAssetIds: z.array(z.string()).optional().describe('Recent asset IDs for collage display (up to 4)'),

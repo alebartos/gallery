@@ -402,6 +402,7 @@ type SharedSpaceRow = SharedSpace & {
   editorsCanChangeRoles: boolean | null;
   contributionsOwnedBySpace: boolean;
   contributorsCanTrashOwnUploads: boolean;
+  contributorsCanTrashSpaceAssets: boolean;
 };
 
 const sharedSpaceFactory = (data: Partial<SharedSpaceRow> = {}): SharedSpaceRow => ({
@@ -418,6 +419,7 @@ const sharedSpaceFactory = (data: Partial<SharedSpaceRow> = {}): SharedSpaceRow 
   editorsCanChangeRoles: null,
   contributionsOwnedBySpace: false,
   contributorsCanTrashOwnUploads: false,
+  contributorsCanTrashSpaceAssets: false,
   lastActivityAt: null,
   createdAt: newDate(),
   updatedAt: newDate(),
