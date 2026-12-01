@@ -1,6 +1,7 @@
 <script lang="ts">
   import UserAvatar from '#lib/components/shared-components/UserAvatar.svelte';
   import RoleBadge from '#lib/components/spaces/role-badge.svelte';
+  import SpaceContributionSettings from '#lib/gallery/components/spaces/space-contribution-settings.svelte';
   import SpaceMemberPermissionSettings from '#lib/gallery/components/spaces/space-member-permission-settings.svelte';
   import { showAddSpaceMembersModal } from '#lib/gallery/spaces/add-space-members.ts';
   import { formatTimeAgo } from '#lib/gallery/utils/time-ago.ts';
@@ -98,6 +99,10 @@
 
   {#if isOwner && space.memberManagement}
     <SpaceMemberPermissionSettings {space} onChange={handleSettingsChange} />
+  {/if}
+
+  {#if isOwner && space.contributionsOwnedBySpace !== undefined}
+    <SpaceContributionSettings {space} onChange={handleSettingsChange} />
   {/if}
 
   <div data-testid="member-list" class="rounded-xl border border-gray-200 dark:border-gray-800">

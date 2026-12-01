@@ -1435,6 +1435,10 @@ export type SessionResponseDto = {
     /** Last update date */
     updatedAt: string;
 };
+export type SpaceOnlyDto = {
+    /** The account has no library of its own and uploads only into spaces */
+    spaceOnly: boolean;
+};
 export type AssetStatsResponseDto = {
     /** Number of images */
     images: number;
@@ -6943,6 +6947,35 @@ export function getUserSessionsAdmin({ id }: {
     }>(`/admin/users/${encodeURIComponent(id)}/sessions`, {
         ...opts
     }));
+}
+/**
+ * Whether a user is space-only
+ */
+export function getUserSpaceOnly({ id }: {
+    id: string;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: SpaceOnlyDto;
+    }>(`/admin/users/${encodeURIComponent(id)}/space-only`, {
+        ...opts
+    }));
+}
+/**
+ * Make a user space-only, or give them their library back
+ */
+export function setUserSpaceOnly({ id, spaceOnlyDto }: {
+    id: string;
+    spaceOnlyDto: SpaceOnlyDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: SpaceOnlyDto;
+    }>(`/admin/users/${encodeURIComponent(id)}/space-only`, oazapfts.json({
+        ...opts,
+        method: "PUT",
+        body: spaceOnlyDto
+    })));
 }
 /**
  * Retrieve user statistics
@@ -12876,6 +12909,17 @@ export function updateMyPreferences({ userPreferencesUpdateDto }: {
         method: "PATCH",
         body: userPreferencesUpdateDto
     })));
+}
+/**
+ * Whether my account is space-only
+ */
+export function getMySpaceOnly(opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: SpaceOnlyDto;
+    }>("/users/me/space-only", {
+        ...opts
+    }));
 }
 /**
  * Delete user profile image

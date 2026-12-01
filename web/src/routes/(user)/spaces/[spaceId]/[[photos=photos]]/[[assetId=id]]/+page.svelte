@@ -9,6 +9,7 @@
   import { MAX_SPACE_ASSETS_PER_REQUEST } from '#lib/constants.ts';
   import FilteredTimeline from '#lib/gallery/filtered-timeline/FilteredTimeline.svelte';
   import { createSpaceTimeline } from '#lib/gallery/filtered-timeline/space-timeline.ts';
+  import { canTrashOwnUploads } from '#lib/gallery/spaces/space-contributions.ts';
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { registerSpaceContext } from '#lib/managers/command-context-manager.svelte.ts';
@@ -364,7 +365,12 @@
       timelineManager={filtered.showSearchResults ? undefined : timelineManager}
       assetInteraction={assetMultiSelectManager}
       onSelectAll={filtered.onSelectAll}
-      space={{ id: space.id, canWrite: isEditor, members }}
+      space={{
+        id: space.id,
+        canWrite: isEditor,
+        members,
+        canTrashOwnUploads: canTrashOwnUploads(space, currentMember?.role),
+      }}
       onRemove={handleRemoveAssets}
       onSetCover={handleSetAsCover}
       onFavorite={filtered.onFavorite}

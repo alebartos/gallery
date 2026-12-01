@@ -10,3 +10,9 @@ const SpaceContributionUploadResponseSchema = AssetMediaResponseDto.schema
   .meta({ id: 'SpaceContributionUploadResponseDto' });
 
 export class SpaceContributionUploadResponseDto extends createZodDto(SpaceContributionUploadResponseSchema) {}
+
+const SpaceOnlySchema = z
+  .object({ spaceOnly: z.boolean().describe('The account has no library of its own and uploads only into spaces') })
+  .meta({ id: 'SpaceOnlyDto' });
+
+export class SpaceOnlyDto extends createZodDto(SpaceOnlySchema) {}
