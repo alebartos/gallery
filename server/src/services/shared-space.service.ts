@@ -65,6 +65,7 @@ import {
   SharedSpaceActivityType,
   SharedSpaceRole,
   SourceType,
+  SpaceCreatorPhotoAction,
   SystemMetadataKey,
   UserAvatarColor,
 } from 'src/enum.js';
@@ -452,7 +453,7 @@ export class SharedSpaceService extends BaseService {
       dto.editorsCanChangeRoles !== undefined ||
       dto.contributionsOwnedBySpace !== undefined ||
       dto.contributorsCanTrashOwnUploads !== undefined ||
-      dto.contributorsCanTrashSpaceAssets !== undefined;
+      dto.creatorPhotoAction !== undefined;
     const minimumRole = isOwnerOnlySettingsUpdate ? SharedSpaceRole.Owner : SharedSpaceRole.Editor;
     const callerMembership = await this.requireRole(auth, id, minimumRole);
 
@@ -505,8 +506,8 @@ export class SharedSpaceService extends BaseService {
     if (dto.contributorsCanTrashOwnUploads !== undefined) {
       updatePayload.contributorsCanTrashOwnUploads = dto.contributorsCanTrashOwnUploads;
     }
-    if (dto.contributorsCanTrashSpaceAssets !== undefined) {
-      updatePayload.contributorsCanTrashSpaceAssets = dto.contributorsCanTrashSpaceAssets;
+    if (dto.creatorPhotoAction !== undefined) {
+      updatePayload.creatorPhotoAction = dto.creatorPhotoAction;
     }
 
     const space =
@@ -4755,7 +4756,7 @@ export class SharedSpaceService extends BaseService {
     petsEnabled?: boolean;
     contributionsOwnedBySpace?: boolean;
     contributorsCanTrashOwnUploads?: boolean;
-    contributorsCanTrashSpaceAssets?: boolean;
+    creatorPhotoAction?: SpaceCreatorPhotoAction;
     lastActivityAt?: Date | null;
   }): SharedSpaceResponseDto {
     return {
@@ -4772,7 +4773,7 @@ export class SharedSpaceService extends BaseService {
       petsEnabled: space.petsEnabled ?? true,
       contributionsOwnedBySpace: space.contributionsOwnedBySpace ?? false,
       contributorsCanTrashOwnUploads: space.contributorsCanTrashOwnUploads ?? false,
-      contributorsCanTrashSpaceAssets: space.contributorsCanTrashSpaceAssets ?? false,
+      creatorPhotoAction: space.creatorPhotoAction ?? SpaceCreatorPhotoAction.None,
       lastActivityAt: space.lastActivityAt ? space.lastActivityAt.toISOString() : null,
     };
   }

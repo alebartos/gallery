@@ -28,7 +28,15 @@ import {
 import { AuthDto } from 'src/dtos/auth.dto.js';
 import { AssetEditAction, AssetEditActionItem, MirrorAxis } from 'src/dtos/editing.dto.js';
 import { QueueStatisticsDto } from 'src/dtos/queue.dto.js';
-import { AssetFileType, AssetOrder, Permission, SharedSpaceRole, UserMetadataKey, UserStatus } from 'src/enum.js';
+import {
+  AssetFileType,
+  AssetOrder,
+  Permission,
+  SharedSpaceRole,
+  SpaceCreatorPhotoAction,
+  UserMetadataKey,
+  UserStatus,
+} from 'src/enum.js';
 import { UserMetadataItem } from 'src/types.js';
 import { UserFactory } from 'test/factories/user.factory.js';
 
@@ -402,7 +410,7 @@ type SharedSpaceRow = SharedSpace & {
   editorsCanChangeRoles: boolean | null;
   contributionsOwnedBySpace: boolean;
   contributorsCanTrashOwnUploads: boolean;
-  contributorsCanTrashSpaceAssets: boolean;
+  creatorPhotoAction: SpaceCreatorPhotoAction;
 };
 
 const sharedSpaceFactory = (data: Partial<SharedSpaceRow> = {}): SharedSpaceRow => ({
@@ -419,7 +427,7 @@ const sharedSpaceFactory = (data: Partial<SharedSpaceRow> = {}): SharedSpaceRow 
   editorsCanChangeRoles: null,
   contributionsOwnedBySpace: false,
   contributorsCanTrashOwnUploads: false,
-  contributorsCanTrashSpaceAssets: false,
+  creatorPhotoAction: SpaceCreatorPhotoAction.None,
   lastActivityAt: null,
   createdAt: newDate(),
   updatedAt: newDate(),
