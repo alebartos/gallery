@@ -498,7 +498,8 @@ export class ThumbnailConfig extends BaseConfig {
     const options =
       format?.formatName === 'mpegts'
         ? ['-sws_flags', 'accurate_rnd+full_chroma_int']
-        : ['-skip_frame', 'nointra', '-sws_flags', 'accurate_rnd+full_chroma_int'];
+        : // container-level cropping yields unaligned frames, which segfaults the select filter (e.g. Live Photo videos)
+          ['-skip_frame', 'nointra', '-apply_cropping', 'codec', '-sws_flags', 'accurate_rnd+full_chroma_int'];
 
     const metadataOverrides = [];
     if (videoStream.colorPrimaries === ColorPrimaries.Reserved) {

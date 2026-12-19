@@ -566,7 +566,14 @@ describe(MediaService.name, () => {
       expect(mocks.media.getVideoFrame).toHaveBeenCalledWith(
         '/original/path.ext',
         expect.objectContaining({
-          inputOptions: ['-skip_frame', 'nointra', '-sws_flags', 'accurate_rnd+full_chroma_int'],
+          inputOptions: [
+            '-skip_frame',
+            'nointra',
+            '-apply_cropping',
+            'codec',
+            '-sws_flags',
+            'accurate_rnd+full_chroma_int',
+          ],
           outputOptions: expect.arrayContaining([
             '-frames:v',
             '1',
@@ -794,7 +801,14 @@ describe(MediaService.name, () => {
       expect(mocks.media.getVideoFrame).toHaveBeenCalledWith(
         '/original/path.ext',
         expect.objectContaining({
-          inputOptions: ['-skip_frame', 'nointra', '-sws_flags', 'accurate_rnd+full_chroma_int'],
+          inputOptions: [
+            '-skip_frame',
+            'nointra',
+            '-apply_cropping',
+            'codec',
+            '-sws_flags',
+            'accurate_rnd+full_chroma_int',
+          ],
           outputOptions: expect.arrayContaining([
             '-frames:v',
             '1',
