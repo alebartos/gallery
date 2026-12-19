@@ -3436,6 +3436,130 @@
         "x-immich-state": "Stable"
       }
     },
+    "/admin/users/{id}/space-only": {
+      "get": {
+        "description": "A space-only account has no library of its own and uploads only into spaces.",
+        "operationId": "getUserSpaceOnly",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpaceOnlyDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Whether a user is space-only",
+        "tags": [
+          "Users"
+        ],
+        "x-immich-admin-only": true,
+        "x-immich-history": [
+          {
+            "version": "v1",
+            "state": "Added"
+          },
+          {
+            "version": "v1",
+            "state": "Beta"
+          }
+        ],
+        "x-immich-permission": "adminUser.read",
+        "x-immich-state": "Beta"
+      },
+      "put": {
+        "description": "A space-only account cannot upload into a library of its own; it can still upload into spaces whose owner allows it. Nothing already in the library is deleted. Not allowed for an admin.",
+        "operationId": "setUserSpaceOnly",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpaceOnlyDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpaceOnlyDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Make a user space-only, or give them their library back",
+        "tags": [
+          "Users"
+        ],
+        "x-immich-admin-only": true,
+        "x-immich-history": [
+          {
+            "version": "v1",
+            "state": "Added"
+          },
+          {
+            "version": "v1",
+            "state": "Beta"
+          }
+        ],
+        "x-immich-permission": "adminUser.update",
+        "x-immich-state": "Beta"
+      }
+    },
     "/admin/users/{id}/statistics": {
       "get": {
         "description": "Retrieve asset statistics for a specific user.",
@@ -6097,6 +6221,405 @@
           }
         ],
         "x-immich-permission": "asset.upload",
+        "x-immich-state": "Beta"
+      }
+    },
+    "/assets/space-contributions/{id}": {
+      "post": {
+        "description": "Uploads a new asset into a space as one of its editors or owners. The asset belongs to the space's custodian, its creator, and counts against their quota. Needs the space setting contributionsOwnedBySpace. Responds 409 when the creator is no longer an owner of the space.",
+        "operationId": "uploadToSpace",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetMediaCreateDto"
+              }
+            }
+          },
+          "description": "Asset Upload Information",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpaceContributionUploadResponseDto"
+                }
+              }
+            },
+            "description": "Asset is a duplicate"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpaceContributionUploadResponseDto"
+                }
+              }
+            },
+            "description": "Asset uploaded successfully"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Upload a photo into a space",
+        "tags": [
+          "Assets"
+        ],
+        "x-immich-history": [
+          {
+            "version": "v1",
+            "state": "Added"
+          },
+          {
+            "version": "v1",
+            "state": "Beta"
+          }
+        ],
+        "x-immich-permission": "asset.upload",
+        "x-immich-state": "Beta"
+      }
+    },
+    "/assets/space-contributions/{id}/check": {
+      "post": {
+        "description": "Like the bulk upload check, but reports a duplicate only when the photo is already in the space. Same access as uploading into the space.",
+        "operationId": "checkUploadToSpace",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetBulkUploadCheckDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetBulkUploadCheckResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Check uploads into a space for duplicates",
+        "tags": [
+          "Assets"
+        ],
+        "x-immich-history": [
+          {
+            "version": "v1",
+            "state": "Added"
+          },
+          {
+            "version": "v1",
+            "state": "Beta"
+          }
+        ],
+        "x-immich-permission": "asset.upload",
+        "x-immich-state": "Beta"
+      }
+    },
+    "/assets/space-contributions/{id}/removable": {
+      "post": {
+        "description": "Returns the ids among the given ones that are the custodian's own photos in albums of theirs linked to the space, when the space's creatorPhotoAction is 'removeFromAlbum'; empty otherwise. 409 when the creator is no longer an owner.",
+        "operationId": "getRemovableFromSpaceAlbums",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkIdsDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkIdsDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Which of these photos you may remove from the space's albums",
+        "tags": [
+          "Assets"
+        ],
+        "x-immich-history": [
+          {
+            "version": "v1",
+            "state": "Added"
+          },
+          {
+            "version": "v1",
+            "state": "Beta"
+          }
+        ],
+        "x-immich-permission": "albumAsset.delete",
+        "x-immich-state": "Beta"
+      }
+    },
+    "/assets/space-contributions/{id}/remove-from-albums": {
+      "post": {
+        "description": "Takes the custodian's own photos out of every album of theirs linked to the space, so they leave the space and stay in the custodian's library. Needs creatorPhotoAction 'removeFromAlbum' (403 otherwise) and a custodian (409). Responds 400, removing nothing, when any photo does not qualify.",
+        "operationId": "removeFromSpaceAlbums",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkIdsDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Remove photos from the space's albums",
+        "tags": [
+          "Assets"
+        ],
+        "x-immich-history": [
+          {
+            "version": "v1",
+            "state": "Added"
+          },
+          {
+            "version": "v1",
+            "state": "Beta"
+          }
+        ],
+        "x-immich-permission": "albumAsset.delete",
+        "x-immich-state": "Beta"
+      }
+    },
+    "/assets/space-contributions/{id}/trash": {
+      "post": {
+        "description": "Moves photos of the space to the custodian's trash. Needs the space setting contributionsOwnedBySpace, and contributorsCanTrashOwnUploads or creatorPhotoAction 'trash'. With 'trash' any of the custodian's own photos shown in the space qualifies, directly or through a linked album, while the custodian is an owner (409 otherwise); without it only the caller's own uploads that are in no album or other space do. Responds 400, trashing nothing, when any photo does not qualify.",
+        "operationId": "trashOwnUploads",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkIdsDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Move your uploads into a space to the trash",
+        "tags": [
+          "Assets"
+        ],
+        "x-immich-history": [
+          {
+            "version": "v1",
+            "state": "Added"
+          },
+          {
+            "version": "v1",
+            "state": "Beta"
+          }
+        ],
+        "x-immich-permission": "asset.delete",
+        "x-immich-state": "Beta"
+      }
+    },
+    "/assets/space-contributions/{id}/trashable": {
+      "post": {
+        "description": "Returns the ids among the given ones that the caller may move to the trash now: their own uploads into the space, or with creatorPhotoAction 'trash' any of the custodian's own photos shown in it. Same access as the trash route; empty when the space does not let members trash their uploads.",
+        "operationId": "getTrashableUploads",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkIdsDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkIdsDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Which of these photos you may move to the trash",
+        "tags": [
+          "Assets"
+        ],
+        "x-immich-history": [
+          {
+            "version": "v1",
+            "state": "Added"
+          },
+          {
+            "version": "v1",
+            "state": "Beta"
+          }
+        ],
+        "x-immich-permission": "asset.delete",
         "x-immich-state": "Beta"
       }
     },
@@ -30164,6 +30687,52 @@
         "x-immich-state": "Stable"
       }
     },
+    "/users/me/space-only": {
+      "get": {
+        "description": "A space-only account has no library of its own and uploads only into spaces.",
+        "operationId": "getMySpaceOnly",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpaceOnlyDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Whether my account is space-only",
+        "tags": [
+          "Users"
+        ],
+        "x-immich-history": [
+          {
+            "version": "v1",
+            "state": "Added"
+          },
+          {
+            "version": "v1",
+            "state": "Beta"
+          }
+        ],
+        "x-immich-permission": "user.read",
+        "x-immich-state": "Beta"
+      }
+    },
     "/users/profile-image": {
       "delete": {
         "description": "Delete the profile image of the current user.",
@@ -47681,6 +48250,14 @@
             ],
             "description": "Space color"
           },
+          "contributionsOwnedBySpace": {
+            "description": "Whether editors can upload into the space, the uploads belonging to the space's custodian",
+            "type": "boolean"
+          },
+          "contributorsCanTrashOwnUploads": {
+            "description": "Whether members can move to the trash the photos they uploaded into the space",
+            "type": "boolean"
+          },
           "createdAt": {
             "description": "Creation date",
             "type": "string"
@@ -47688,6 +48265,10 @@
           "createdById": {
             "description": "Creator user ID",
             "type": "string"
+          },
+          "creatorPhotoAction": {
+            "$ref": "#/components/schemas/SpaceCreatorPhotoAction",
+            "description": "What a contributor's delete button does to the custodian's own photos in the space"
           },
           "description": {
             "description": "Space description",
@@ -47859,6 +48440,18 @@
           "color": {
             "$ref": "#/components/schemas/UserAvatarColor",
             "description": "Space color"
+          },
+          "contributionsOwnedBySpace": {
+            "description": "Let editors upload into the space; the uploads belong to the space's custodian (owner only)",
+            "type": "boolean"
+          },
+          "contributorsCanTrashOwnUploads": {
+            "description": "Let members move to the trash the photos they uploaded into the space (owner only)",
+            "type": "boolean"
+          },
+          "creatorPhotoAction": {
+            "$ref": "#/components/schemas/SpaceCreatorPhotoAction",
+            "description": "What a contributor's delete button does to the custodian's own photos in the space: nothing, remove them from the space's albums, or trash them (owner only)"
           },
           "description": {
             "description": "Space description",
@@ -49327,6 +49920,43 @@
           "isEditorDrawn",
           "spacePersonId",
           "spacePersonName"
+        ],
+        "type": "object"
+      },
+      "SpaceContributionUploadResponseDto": {
+        "properties": {
+          "id": {
+            "description": "Asset ID; absent for a duplicate of a photo outside the space",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AssetMediaStatus"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "type": "object"
+      },
+      "SpaceCreatorPhotoAction": {
+        "enum": [
+          "none",
+          "removeFromAlbum",
+          "trash"
+        ],
+        "type": "string"
+      },
+      "SpaceOnlyDto": {
+        "properties": {
+          "spaceOnly": {
+            "description": "The account has no library of its own and uploads only into spaces",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "spaceOnly"
         ],
         "type": "object"
       },
