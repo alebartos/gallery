@@ -612,7 +612,14 @@ describe(MediaService.name, () => {
         '/original/path.ext',
         expect.any(String),
         expect.objectContaining({
-          inputOptions: ['-skip_frame', 'nointra', '-sws_flags', 'accurate_rnd+full_chroma_int'],
+          inputOptions: [
+            '-skip_frame',
+            'nointra',
+            '-apply_cropping',
+            'codec',
+            '-sws_flags',
+            'accurate_rnd+full_chroma_int',
+          ],
           outputOptions: expect.arrayContaining([
             '-fps_mode',
             'vfr',
@@ -685,7 +692,14 @@ describe(MediaService.name, () => {
         '/original/path.ext',
         expect.any(String),
         expect.objectContaining({
-          inputOptions: ['-skip_frame', 'nointra', '-sws_flags', 'accurate_rnd+full_chroma_int'],
+          inputOptions: [
+            '-skip_frame',
+            'nointra',
+            '-apply_cropping',
+            'codec',
+            '-sws_flags',
+            'accurate_rnd+full_chroma_int',
+          ],
           outputOptions: expect.arrayContaining([
             '-fps_mode',
             'vfr',
@@ -736,7 +750,14 @@ describe(MediaService.name, () => {
         '/original/path.ext',
         expect.any(String),
         expect.objectContaining({
-          inputOptions: ['-skip_frame', 'nointra', '-sws_flags', 'accurate_rnd+full_chroma_int'],
+          inputOptions: [
+            '-skip_frame',
+            'nointra',
+            '-apply_cropping',
+            'codec',
+            '-sws_flags',
+            'accurate_rnd+full_chroma_int',
+          ],
           outputOptions: expect.arrayContaining([
             '-fps_mode',
             'vfr',
