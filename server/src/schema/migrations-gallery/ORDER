@@ -92,8 +92,8 @@
 1801200000000-AddPersonCoverTables
 1801300000000-AddPersonIdentityManualLink
 1801400000000-AddSpacePersonMetadataAuthor
-1801500000000-AddSpacePeopleSync
 1801500000000-AddSpaceContributions
+1801500000000-AddSpacePeopleSync
 1801600000000-AddUserSpaceOnly
 1801700000000-AddSpaceTrashSpaceAssets
 1801800000000-SpaceCreatorPhotoAction
