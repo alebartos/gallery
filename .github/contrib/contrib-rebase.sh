@@ -1,17 +1,19 @@
 #!/usr/bin/env bash
-# Rebases our commits (branch minus its merge base with open-noodle main) onto a Gallery release tag.
-# Usage: contrib-rebase.sh <branch-ref> <upstream-main-ref> <tag-ref>
+# Rebases our commits (everything after the Gallery release the branch sits on) onto a newer Gallery release tag.
+# The base is the nearest v* tag, not a merge base with open-noodle main: that branch gets rewritten on upstream syncs.
+# Needs the open-noodle v* tags. Usage: contrib-rebase.sh <branch-ref> <tag-ref>
 #   generated files (OpenAPI, SDK, SQL queries): take the release side; the workflow regenerates them.
 #   list files (migration ORDER, revert script, registries, i18n overlay): release side + the lines our commit adds.
 #   anything else: abort, exit 1.
 set -euo pipefail
-branch=$1 upstream_main=$2 tag=$3
+branch=$1 tag=$2
 here=$(cd "$(dirname "$0")" && pwd)
 
 generated='^(open-api/immich-openapi-specs\.json|packages/sdk/src/fetch-client\.ts|server/src/queries/.*\.sql)$'
 lists='^(server/src/schema/migrations-gallery/ORDER|scripts/revert-to-immich\.sql|server/src/gallery/index\.ts|server/src/schema/gallery\.ts|server/src/schema/gallery-upstream-fks\.json|i18n/gallery/[A-Za-z_]+\.json)$'
 
-base=$(git merge-base "$branch" "$upstream_main")
+base=$(git describe --tags --abbrev=0 --match 'v[0-9]*' "$branch")
+echo "Replaying $(git rev-list --count "$base..$branch") commits from $base onto $tag"
 git checkout -q --detach "$branch"
 git rebase --onto "$tag" "$base" >/dev/null 2>&1 && exit 0
 while true; do
