@@ -1,4 +1,4 @@
-import { createZodDto } from 'nestjs-zod';
+import { createZodDto } from '@immich/nestjs-standard-schema/zod';
 import z from 'zod';
 import { AssetMediaResponseDto } from 'src/dtos/asset-media-response.dto.js';
 
