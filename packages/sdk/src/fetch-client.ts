@@ -2045,6 +2045,11 @@ export type AssetMetadataBulkResponseDto = {
         [key: string]: any;
     };
 };
+export type SpaceContributionUploadResponseDto = {
+    /** Asset ID; absent for a duplicate of a photo outside the space */
+    id?: string;
+    status: AssetMediaStatus;
+};
 export type AssetSpacesDto = {
     /** Asset IDs */
     assetIds: string[];
@@ -4579,10 +4584,16 @@ export type SharedSpaceResponseDto = {
     assetCount?: number;
     /** Space color */
     color?: UserAvatarColor | null;
+    /** Whether editors can upload into the space, the uploads belonging to the space's custodian */
+    contributionsOwnedBySpace?: boolean;
+    /** Whether members can move to the trash the photos they uploaded into the space */
+    contributorsCanTrashOwnUploads?: boolean;
     /** Creation date */
     createdAt: string;
     /** Creator user ID */
     createdById: string;
+    /** What a contributor's delete button does to the custodian's own photos in the space */
+    creatorPhotoAction?: SpaceCreatorPhotoAction;
     /** Space description */
     description?: string | null;
     /** Whether face recognition is enabled for this space */
@@ -4635,6 +4646,12 @@ export type SharedSpaceCreateDto = {
 export type SharedSpaceUpdateDto = {
     /** Space color */
     color?: UserAvatarColor;
+    /** Let editors upload into the space; the uploads belong to the space's custodian (owner only) */
+    contributionsOwnedBySpace?: boolean;
+    /** Let members move to the trash the photos they uploaded into the space (owner only) */
+    contributorsCanTrashOwnUploads?: boolean;
+    /** What a contributor's delete button does to the custodian's own photos in the space: nothing, remove them from the space's albums, or trash them (owner only) */
+    creatorPhotoAction?: SpaceCreatorPhotoAction;
     /** Space description */
     description?: string;
     /** Let editors add members (null follows the server setting) */
@@ -7588,6 +7605,83 @@ export function uploadRawAsset({ duration, fileCreatedAt, fileModifiedAt, filena
             "x-immich-checksum": xImmichChecksum
         })
     }));
+}
+/**
+ * Upload a photo into a space
+ */
+export function uploadToSpace({ id, assetMediaCreateDto }: {
+    id: string;
+    assetMediaCreateDto: AssetMediaCreateDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: SpaceContributionUploadResponseDto;
+    } | {
+        status: 201;
+        data: SpaceContributionUploadResponseDto;
+    }>(`/assets/space-contributions/${encodeURIComponent(id)}`, oazapfts.multipart({
+        ...opts,
+        method: "POST",
+        body: assetMediaCreateDto
+    })));
+}
+/**
+ * Check uploads into a space for duplicates
+ */
+export function checkUploadToSpace({ id, assetBulkUploadCheckDto }: {
+    id: string;
+    assetBulkUploadCheckDto: AssetBulkUploadCheckDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: AssetBulkUploadCheckResponseDto;
+    }>(`/assets/space-contributions/${encodeURIComponent(id)}/check`, oazapfts.json({
+        ...opts,
+        method: "POST",
+        body: assetBulkUploadCheckDto
+    })));
+}
+/**
+ * Which of these photos you may remove from the space's albums
+ */
+export function getRemovableFromSpaceAlbums({ id, bulkIdsDto }: {
+    id: string;
+    bulkIdsDto: BulkIdsDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: BulkIdsDto;
+    }>(`/assets/space-contributions/${encodeURIComponent(id)}/removable`, oazapfts.json({
+        ...opts,
+        method: "POST",
+        body: bulkIdsDto
+    })));
+}
+/**
+ * Remove photos from the space's albums
+ */
+export function removeFromSpaceAlbums({ id, bulkIdsDto }: {
+    id: string;
+    bulkIdsDto: BulkIdsDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchText(`/assets/space-contributions/${encodeURIComponent(id)}/remove-from-albums`, oazapfts.json({
+        ...opts,
+        method: "POST",
+        body: bulkIdsDto
+    })));
+}
+/**
+ * Move your uploads into a space to the trash
+ */
+export function trashOwnUploads({ id, bulkIdsDto }: {
+    id: string;
+    bulkIdsDto: BulkIdsDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchText(`/assets/space-contributions/${encodeURIComponent(id)}/trash`, oazapfts.json({
+        ...opts,
+        method: "POST",
+        body: bulkIdsDto
+    })));
 }
 /**
  * Which of these photos you may move to the trash
@@ -13925,6 +14019,11 @@ export enum AssetIdErrorReason {
     Duplicate = "duplicate",
     NoPermission = "no_permission",
     NotFound = "not_found"
+}
+export enum SpaceCreatorPhotoAction {
+    None = "none",
+    RemoveFromAlbum = "removeFromAlbum",
+    Trash = "trash"
 }
 export enum SharedSpaceRole {
     Owner = "owner",
