@@ -88,12 +88,24 @@ jobs:
         with:
           node-version-file: src/.nvmrc
 
+      # Gallery v6 (Immich v4): the server imports @immich/native-core, a Rust addon built with libvips.
+      # mise brings Rust, nasm and (MISE_ENV=dev, native/mise.dev.toml) conda's libvips, as upstream's builds do.
+      - name: Set up mise for the native addon
+        if: steps.tag.outputs.skip != 'true'
+        uses: immich-app/devtools/actions/use-mise@e92a4508ccceb1df90266909c3d6a11346af1ca3 # use-mise-action-v3.2.5
+        env:
+          MISE_ENV: dev
+        with:
+          github_token: ${{ github.token }}
+          working_directory: src/native
+
       - name: Install and regenerate
         if: steps.tag.outputs.skip != 'true'
         working-directory: src
         run: |
           corepack enable
           pnpm install --filter "immich..." --filter "@immich/sdk" --frozen-lockfile
+          (cd native && MISE_ENV=dev mise exec -- pnpm --filter @immich/native-core build)
           pnpm --filter @immich/sdk build
           pnpm --filter @immich/plugin-sdk build
           cd server
